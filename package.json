@@ -1,0 +1,21 @@
+{
+  "name": "esp32-blockly-programmer",
+  "version": "1.0.0",
+  "description": "Visual programming for ESP32 using Blockly",
+  "main": "index.html",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "keywords": ["esp32", "blockly", "visual-programming", "micropython", "arduino"],
+  "author": "",
+  "license": "MIT",
+  "dependencies": {
+    "blockly": "^11.0.0",
+    "esptool-js": "^0.4.0"
+  },
+  "devDependencies": {
+    "vite": "^5.0.0"
+  }
+}

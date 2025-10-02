@@ -1,0 +1,396 @@
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+    background: #f5f5f5;
+    color: #333;
+    height: 100vh;
+    overflow: hidden;
+}
+
+.container {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+}
+
+header {
+    background: #2c3e50;
+    color: white;
+    padding: 15px 20px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+}
+
+header h1 {
+    font-size: 24px;
+    font-weight: 600;
+}
+
+.header-controls {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+}
+
+#language-select {
+    padding: 8px 12px;
+    border: none;
+    border-radius: 4px;
+    background: white;
+    font-size: 14px;
+    cursor: pointer;
+}
+
+.btn {
+    padding: 8px 16px;
+    border: none;
+    border-radius: 4px;
+    background: #3498db;
+    color: white;
+    font-size: 14px;
+    cursor: pointer;
+    transition: background 0.3s;
+}
+
+.btn:hover:not(:disabled) {
+    background: #2980b9;
+}
+
+.btn:disabled {
+    background: #95a5a6;
+    cursor: not-allowed;
+}
+
+.btn-small {
+    padding: 4px 10px;
+    border: none;
+    border-radius: 3px;
+    background: #3498db;
+    color: white;
+    font-size: 12px;
+    cursor: pointer;
+    transition: background 0.3s;
+}
+
+.btn-small:hover {
+    background: #2980b9;
+}
+
+.main-content {
+    display: flex;
+    flex: 1;
+    overflow: hidden;
+    position: relative;
+}
+
+.workspace-panel {
+    flex: 2;
+    display: flex;
+    flex-direction: column;
+    background: white;
+    min-width: 200px;
+}
+
+.resize-handle {
+    width: 5px;
+    background: #ddd;
+    cursor: col-resize;
+    position: relative;
+    transition: background 0.2s;
+}
+
+.resize-handle:hover {
+    background: #3498db;
+}
+
+.resize-handle::before {
+    content: '';
+    position: absolute;
+    width: 20px;
+    height: 100%;
+    left: -7.5px;
+}
+
+.workspace-panel h3 {
+    padding: 10px 15px;
+    background: #ecf0f1;
+    border-bottom: 1px solid #ddd;
+    font-size: 16px;
+    font-weight: 600;
+}
+
+#blocklyDiv {
+    flex: 1;
+    width: 100%;
+}
+
+.code-panel {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    background: #1e1e1e;
+    color: #d4d4d4;
+}
+
+.panel-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 15px;
+    background: #2d2d30;
+    border-bottom: 1px solid #1e1e1e;
+}
+
+.panel-header h3 {
+    font-size: 14px;
+    font-weight: 600;
+    color: #d4d4d4;
+}
+
+#code-output {
+    flex: 1;
+    padding: 15px;
+    margin: 0;
+    overflow: auto;
+    font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', 'Consolas', monospace;
+    font-size: 13px;
+    line-height: 1.5;
+    white-space: pre-wrap;
+    background: #1e1e1e;
+    color: #d4d4d4;
+}
+
+.console-panel {
+    min-height: 40px;
+    max-height: 200px;
+    flex: 0 0 200px;
+    display: flex;
+    flex-direction: column;
+    background: #1e1e1e;
+    border-top: 1px solid #ddd;
+    color: #d4d4d4;
+    transition: all 0.3s ease;
+}
+
+.console-panel.minimized {
+    flex: 0 0 40px;
+    min-height: 40px;
+    max-height: 40px;
+}
+
+.console-panel.minimized #console-output {
+    display: none;
+}
+
+.console-panel .panel-header {
+    flex-shrink: 0;
+}
+
+#console-output {
+    flex: 1;
+    padding: 10px;
+    margin: 0;
+    overflow: auto;
+    font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', 'Consolas', monospace;
+    font-size: 12px;
+    line-height: 1.4;
+    white-space: pre-wrap;
+    background: #1e1e1e;
+    color: #d4d4d4;
+}
+
+/* Scrollbar styling */
+::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+}
+
+::-webkit-scrollbar-track {
+    background: #2d2d30;
+}
+
+::-webkit-scrollbar-thumb {
+    background: #555;
+    border-radius: 5px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background: #666;
+}
+
+.console-controls {
+    display: flex;
+    gap: 8px;
+}
+
+/* Modal styles */
+.modal {
+    display: none;
+    position: fixed;
+    z-index: 1000;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+    background-color: rgba(0, 0, 0, 0.5);
+}
+
+.modal.show {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.modal-content {
+    background: white;
+    border-radius: 8px;
+    width: 90%;
+    max-width: 600px;
+    max-height: 80vh;
+    display: flex;
+    flex-direction: column;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+}
+
+.modal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 20px;
+    border-bottom: 1px solid #ddd;
+}
+
+.modal-header h2 {
+    font-size: 20px;
+    margin: 0;
+}
+
+.modal-header .btn-small {
+    font-size: 24px;
+    padding: 0 8px;
+    line-height: 1;
+}
+
+.modal-body {
+    padding: 20px;
+    overflow-y: auto;
+}
+
+.file-actions {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 20px;
+    flex-wrap: wrap;
+}
+
+.file-actions input {
+    flex: 1;
+    min-width: 200px;
+    padding: 8px 12px;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+    font-size: 14px;
+}
+
+#file-list {
+    background: #f9f9f9;
+    padding: 15px;
+    border-radius: 4px;
+    min-height: 150px;
+    font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', 'Consolas', monospace;
+    font-size: 13px;
+    line-height: 1.6;
+    white-space: pre-wrap;
+}
+
+/* Flash modal styles */
+.flash-info {
+    background: #fff3cd;
+    border: 1px solid #ffc107;
+    padding: 15px;
+    border-radius: 4px;
+    margin-bottom: 20px;
+}
+
+.flash-info p {
+    margin: 5px 0;
+}
+
+.flash-method {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-bottom: 20px;
+    padding: 15px;
+    background: #f9f9f9;
+    border-radius: 4px;
+}
+
+.flash-method label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+    font-size: 14px;
+}
+
+.flash-method input[type="radio"] {
+    cursor: pointer;
+}
+
+.flash-form {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 20px;
+}
+
+.flash-form select {
+    flex: 1;
+    padding: 8px 12px;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+    font-size: 14px;
+}
+
+#flash-progress {
+    background: #f9f9f9;
+    padding: 15px;
+    border-radius: 4px;
+    min-height: 150px;
+    font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', 'Consolas', monospace;
+    font-size: 13px;
+    line-height: 1.6;
+    white-space: pre-wrap;
+    overflow-y: auto;
+    max-height: 300px;
+}
+
+/* Responsive design */
+@media (max-width: 768px) {
+    .main-content {
+        flex-direction: column;
+    }
+
+    .workspace-panel,
+    .code-panel {
+        flex: 1;
+    }
+
+    header {
+        flex-direction: column;
+        gap: 10px;
+        align-items: stretch;
+    }
+
+    .header-controls {
+        justify-content: stretch;
+        flex-wrap: wrap;
+    }
+}

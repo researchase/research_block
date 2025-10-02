@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ESP32 Blockly Programmer</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>ESP32 Visual Programmer</h1>
+            <div class="header-controls">
+                <select id="language-select">
+                    <option value="python">MicroPython</option>
+                    <option value="arduino">Arduino C++</option>
+                </select>
+                <button id="flash-btn" class="btn">Flash MicroPython</button>
+                <button id="connect-btn" class="btn">Connect ESP32</button>
+                <button id="upload-btn" class="btn" disabled>Run Now</button>
+                <button id="save-btn" class="btn" disabled>Save to main.py</button>
+                <button id="files-btn" class="btn" disabled>Files</button>
+            </div>
+        </header>
+
+        <div class="main-content">
+            <div class="workspace-panel">
+                <h3>Blocks</h3>
+                <div id="blocklyDiv"></div>
+            </div>
+
+            <div class="resize-handle"></div>
+
+            <div class="code-panel">
+                <div class="panel-header">
+                    <h3>Generated Code</h3>
+                    <button id="copy-btn" class="btn-small">Copy</button>
+                </div>
+                <pre id="code-output"></pre>
+            </div>
+        </div>
+
+        <div class="console-panel">
+            <div class="panel-header">
+                <h3>Serial Monitor</h3>
+                <div class="console-controls">
+                    <label style="display: flex; align-items: center; gap: 5px; font-size: 12px;">
+                        <input type="checkbox" id="raw-output-toggle">
+                        Raw
+                    </label>
+                    <button id="toggle-console" class="btn-small">▼ Minimize</button>
+                    <button id="interrupt-btn" class="btn-small" disabled>Stop (Ctrl+C)</button>
+                    <button id="reset-btn" class="btn-small" disabled>Reset ESP32</button>
+                    <button id="clear-console" class="btn-small">Clear</button>
+                </div>
+            </div>
+            <pre id="console-output"></pre>
+        </div>
+    </div>
+
+    <!-- Flash MicroPython Modal -->
+    <div id="flash-modal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>Flash MicroPython to ESP32</h2>
+                <button id="close-flash-modal" class="btn-small">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="flash-info">
+                    <p><strong>⚠️ Warning:</strong> This will erase all data on your ESP32!</p>
+                    <p>Choose flashing method:</p>
+                </div>
+                <div class="flash-method">
+                    <label>
+                        <input type="radio" name="flash-method" value="download" checked>
+                        Download firmware automatically
+                    </label>
+                    <label>
+                        <input type="radio" name="flash-method" value="upload">
+                        Use local firmware file
+                    </label>
+                </div>
+                <div class="flash-form">
+                    <select id="esp32-type">
+                        <option value="ESP32_GENERIC">ESP32 (Generic)</option>
+                        <option value="ESP32_GENERIC_S2">ESP32-S2</option>
+                        <option value="ESP32_GENERIC_S3">ESP32-S3</option>
+                        <option value="ESP32_GENERIC_C3">ESP32-C3</option>
+                    </select>
+                    <input type="file" id="firmware-file" accept=".bin" style="display: none;">
+                    <button id="start-flash-btn" class="btn">Start Flashing</button>
+                </div>
+                <div id="flash-progress">
+                    <p>Progress will appear here...</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- File Manager Modal -->
+    <div id="file-modal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>ESP32 File Manager</h2>
+                <button id="close-modal" class="btn-small">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="file-actions">
+                    <button id="list-files-btn" class="btn">Refresh Files</button>
+                    <input type="text" id="read-filename" placeholder="Filename to read" value="main.py" />
+                    <button id="read-file-btn" class="btn">Read File</button>
+                    <input type="text" id="delete-filename" placeholder="Filename to delete" />
+                    <button id="delete-file-btn" class="btn">Delete</button>
+                </div>
+                <div id="file-list">
+                    <p>Click "Refresh Files" to see files on ESP32</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Blockly Toolbox -->
+    <xml id="toolbox" style="display: none">
+        <category name="ESP32 GPIO" colour="#5C81A6">
+            <block type="esp32_pin_mode"></block>
+            <block type="esp32_digital_write"></block>
+            <block type="esp32_digital_read"></block>
+            <block type="esp32_analog_read"></block>
+            <block type="esp32_pwm"></block>
+        </category>
+        <category name="Sensors" colour="#8B4789">
+            <block type="esp32_dht_read"></block>
+            <block type="esp32_ultrasonic"></block>
+            <block type="esp32_button_pressed"></block>
+        </category>
+        <category name="Actuators" colour="#A66B5C">
+            <block type="esp32_servo"></block>
+            <block type="esp32_blink_led"></block>
+        </category>
+        <category name="WiFi" colour="#147A8B">
+            <block type="esp32_wifi_connect">
+                <value name="SSID">
+                    <block type="text">
+                        <field name="TEXT">YourWiFiName</field>
+                    </block>
+                </value>
+                <value name="PASSWORD">
+                    <block type="text">
+                        <field name="TEXT">YourPassword</field>
+                    </block>
+                </value>
+            </block>
+            <block type="esp32_wifi_status"></block>
+        </category>
+        <category name="Timing" colour="#5CA65C">
+            <block type="esp32_delay"></block>
+            <block type="esp32_delay_microseconds"></block>
+        </category>
+        <category name="Serial" colour="#5CA699">
+            <block type="esp32_serial_begin"></block>
+            <block type="esp32_serial_print"></block>
+            <block type="esp32_serial_println"></block>
+        </category>
+        <category name="Logic" colour="#5C68A6">
+            <block type="controls_if"></block>
+            <block type="logic_compare"></block>
+            <block type="logic_operation"></block>
+            <block type="logic_boolean"></block>
+        </category>
+        <category name="Loops" colour="#5CA68D">
+            <block type="esp32_forever"></block>
+            <block type="esp32_wait_until"></block>
+            <block type="controls_repeat_ext"></block>
+            <block type="controls_whileUntil"></block>
+            <block type="controls_for"></block>
+        </category>
+        <category name="Math" colour="#5C68A6">
+            <block type="math_number"></block>
+            <block type="math_arithmetic"></block>
+        </category>
+        <category name="Text" colour="#5CA6A6">
+            <block type="text"></block>
+        </category>
+        <category name="Utility" colour="#000000">
+            <block type="esp32_comment"></block>
+        </category>
+        <category name="Variables" colour="#A65C81" custom="VARIABLE"></category>
+    </xml>
+
+    <script type="module" src="main.js"></script>
+</body>
+</html>
