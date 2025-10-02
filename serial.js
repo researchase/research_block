@@ -118,11 +118,13 @@ export class ESP32Serial {
 
             // Execute (Ctrl+D)
             await this.write('\x04');
-            await this.sleep(500);
+
+            // Wait longer for code to execute and output to come back
+            await this.sleep(1000);
 
             // Exit raw REPL mode (Ctrl+B)
             await this.write('\x02');
-            await this.sleep(100);
+            await this.sleep(200);
 
         } catch (error) {
             throw new Error('Failed to upload code: ' + error.message);
@@ -265,6 +267,9 @@ except:
         if (!this.writer) {
             throw new Error('Not connected to ESP32');
         }
+        // Send multiple interrupts to ensure it works
+        await this.write('\x03');
+        await this.sleep(100);
         await this.write('\x03');
         await this.sleep(100);
     }
