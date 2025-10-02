@@ -276,7 +276,11 @@ esp32Serial.onData = (data) => {
         }
     }
 
-    const output = cleanedLines.join('\n');
+    let output = cleanedLines.join('\n');
+
+    // Final cleanup - remove any trailing > characters
+    output = output.replace(/>\s*$/, '');
+
     if (output.trim()) {
         logToConsole(output, 'serial');
     }
