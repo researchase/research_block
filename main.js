@@ -434,6 +434,102 @@ document.addEventListener('mouseup', () => {
     }
 });
 
+// AI Assistant - Find and show blocks
+function findAndShowBlock(query) {
+    const blockMap = {
+        'forever': { category: 'Loops', blockType: 'esp32_forever', description: 'Forever loop' },
+        'forever loop': { category: 'Loops', blockType: 'esp32_forever', description: 'Forever loop' },
+        'wait until': { category: 'Loops', blockType: 'esp32_wait_until', description: 'Wait until condition' },
+        'repeat': { category: 'Loops', blockType: 'controls_repeat_ext', description: 'Repeat loop' },
+        'while': { category: 'Loops', blockType: 'controls_whileUntil', description: 'While/Until loop' },
+        'for': { category: 'Loops', blockType: 'controls_for', description: 'For loop' },
+        'for loop': { category: 'Loops', blockType: 'controls_for', description: 'For loop' },
+        'if': { category: 'Logic', blockType: 'controls_if', description: 'If statement' },
+        'delay': { category: 'Timing', blockType: 'esp32_delay', description: 'Delay (milliseconds)' },
+        'wait': { category: 'Timing', blockType: 'esp32_delay', description: 'Delay (milliseconds)' },
+        'digital write': { category: 'ESP32 GPIO', blockType: 'esp32_digital_write', description: 'Digital write' },
+        'digital read': { category: 'ESP32 GPIO', blockType: 'esp32_digital_read', description: 'Digital read' },
+        'analog read': { category: 'ESP32 GPIO', blockType: 'esp32_analog_read', description: 'Analog read' },
+        'pin mode': { category: 'ESP32 GPIO', blockType: 'esp32_pin_mode', description: 'Set pin mode' },
+        'pwm': { category: 'ESP32 GPIO', blockType: 'esp32_pwm', description: 'PWM output' },
+        'led': { category: 'Actuators', blockType: 'esp32_blink_led', description: 'Blink LED' },
+        'blink': { category: 'Actuators', blockType: 'esp32_blink_led', description: 'Blink LED' },
+        'servo': { category: 'Actuators', blockType: 'esp32_servo', description: 'Servo motor' },
+        'button': { category: 'Sensors', blockType: 'esp32_button_pressed', description: 'Button pressed' },
+        'dht': { category: 'Sensors', blockType: 'esp32_dht_read', description: 'DHT sensor' },
+        'temperature': { category: 'Sensors', blockType: 'esp32_dht_read', description: 'DHT sensor' },
+        'ultrasonic': { category: 'Sensors', blockType: 'esp32_ultrasonic', description: 'Ultrasonic sensor' },
+        'wifi': { category: 'WiFi', blockType: 'esp32_wifi_connect', description: 'WiFi connect' },
+        'print': { category: 'Serial', blockType: 'esp32_serial_println', description: 'Serial print' },
+        'serial': { category: 'Serial', blockType: 'esp32_serial_println', description: 'Serial print' },
+    };
+
+    const searchTerm = query.toLowerCase().trim();
+
+    // Try exact match first
+    let match = blockMap[searchTerm];
+
+    // If no exact match, try partial matching
+    if (!match) {
+        for (const [key, value] of Object.entries(blockMap)) {
+            if (key.includes(searchTerm) || searchTerm.includes(key)) {
+                match = value;
+                break;
+            }
+        }
+    }
+
+    if (match) {
+        // Open the category
+        const toolbox = workspace.getToolbox();
+        const categories = toolbox.getToolboxItems();
+
+        for (let cat of categories) {
+            if (cat.getName() === match.category) {
+                toolbox.setSelectedItem(cat);
+
+                // Check if query asks to "add" the block
+                if (query.toLowerCase().includes('add') ||
+                    query.toLowerCase().includes('create') ||
+                    query.toLowerCase().includes('insert')) {
+                    // Add the block to workspace automatically
+                    const newBlock = workspace.newBlock(match.blockType);
+                    newBlock.initSvg();
+                    newBlock.render();
+                    newBlock.moveBy(100, 100);
+
+                    logToConsole(`Added "${match.description}" to workspace from ${match.category}`, 'success');
+                } else {
+                    logToConsole(`Found "${match.description}" in ${match.category} category`, 'success');
+                }
+                return true;
+            }
+        }
+    }
+
+    logToConsole(`Couldn't find a block matching "${query}". Try terms like: forever, delay, led, wifi, button`, 'error');
+    return false;
+}
+
+// AI Assistant event listeners
+document.getElementById('ai-submit').addEventListener('click', () => {
+    const input = document.getElementById('ai-input');
+    const query = input.value.trim();
+
+    if (query) {
+        logToConsole(`AI Query: ${query}`, 'info');
+        findAndShowBlock(query);
+        input.value = '';
+    }
+});
+
+// Allow Enter key to submit
+document.getElementById('ai-input').addEventListener('keypress', (e) => {
+    if (e.key === 'Enter') {
+        document.getElementById('ai-submit').click();
+    }
+});
+
 // Initialize on page load
 window.addEventListener('load', () => {
     initBlockly();

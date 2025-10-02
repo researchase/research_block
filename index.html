@@ -23,6 +23,11 @@
             </div>
         </header>
 
+        <div class="ai-assistant">
+            <input type="text" id="ai-input" placeholder="Ask AI: 'where is forever loop' or 'add delay block'" />
+            <button id="ai-submit" class="btn">Ask AI</button>
+        </div>
+
         <div class="main-content">
             <div class="workspace-panel">
                 <h3>Blocks</h3>
@@ -121,7 +126,7 @@
 
     <!-- Blockly Toolbox -->
     <xml id="toolbox" style="display: none">
-        <category name="ESP32 GPIO" colour="#5C81A6">
+        <category name="ESP32 GPIO" colour="#5C81A6" expanded="true">
             <block type="esp32_pin_mode"></block>
             <block type="esp32_digital_write"></block>
             <block type="esp32_digital_read"></block>
