@@ -221,7 +221,49 @@ export class TutorialSystem {
     startTutorial(tutorialConfig) {
         this.currentTutorial = tutorialConfig;
         this.currentStep = 0;
+
+        // Show tutorial active badge
+        this.showTutorialBadge();
+
         return this.getCurrentStepInstructions();
+    }
+
+    /**
+     * Show tutorial active indicator
+     */
+    showTutorialBadge() {
+        // Remove existing badge if any
+        const existingBadge = document.querySelector('.tutorial-active-badge');
+        if (existingBadge) {
+            existingBadge.remove();
+        }
+
+        // Create new badge
+        const badge = document.createElement('div');
+        badge.className = 'tutorial-active-badge';
+        badge.textContent = `Tutorial Active - Step ${this.currentStep + 1}/${this.currentTutorial.steps.length}`;
+        badge.id = 'tutorial-badge';
+        document.body.appendChild(badge);
+    }
+
+    /**
+     * Update tutorial badge
+     */
+    updateTutorialBadge() {
+        const badge = document.getElementById('tutorial-badge');
+        if (badge && this.currentTutorial) {
+            badge.textContent = `Tutorial Active - Step ${this.currentStep + 1}/${this.currentTutorial.steps.length}`;
+        }
+    }
+
+    /**
+     * Hide tutorial badge
+     */
+    hideTutorialBadge() {
+        const badge = document.getElementById('tutorial-badge');
+        if (badge) {
+            badge.remove();
+        }
     }
 
     /**
@@ -305,6 +347,9 @@ export class TutorialSystem {
         if (this.currentStep < this.currentTutorial.steps.length - 1) {
             this.currentStep++;
 
+            // Update badge
+            this.updateTutorialBadge();
+
             // Callback for UI update
             if (this.onStepComplete) {
                 this.onStepComplete(this.currentStep);
@@ -313,6 +358,8 @@ export class TutorialSystem {
             return this.getCurrentStepInstructions();
         } else {
             // Tutorial completed!
+            this.hideTutorialBadge();
+
             if (this.onTutorialComplete) {
                 this.onTutorialComplete();
             }
@@ -360,6 +407,7 @@ export class TutorialSystem {
      */
     endTutorial() {
         this.clearHighlights();
+        this.hideTutorialBadge();
         this.currentTutorial = null;
         this.currentStep = 0;
     }

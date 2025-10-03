@@ -59,7 +59,50 @@ function initBlockly() {
     });
 
     // Update code when workspace changes
-    workspace.addChangeListener(() => updateCode());
+    workspace.addChangeListener((event) => {
+        updateCode();
+
+        // Auto-validate tutorial steps when blocks are added
+        if (tutorialSystem && tutorialSystem.currentTutorial) {
+            // Only check on block creation/movement events
+            if (event.type === Blockly.Events.BLOCK_CREATE ||
+                event.type === Blockly.Events.BLOCK_MOVE) {
+                checkTutorialProgress();
+            }
+        }
+    });
+}
+
+// Auto-check tutorial progress when blocks change
+let checkTimeout = null;
+function checkTutorialProgress() {
+    // Debounce - wait 1 second after last block change
+    clearTimeout(checkTimeout);
+    checkTimeout = setTimeout(async () => {
+        if (!tutorialSystem || !tutorialSystem.currentTutorial) return;
+
+        const validation = tutorialSystem.validateCurrentStep();
+
+        if (validation.success) {
+            // Step completed! Notify user
+            const messagesContainer = document.getElementById('ai-chat-messages');
+            const lastMessage = messagesContainer.lastElementChild;
+
+            // Check if we haven't already auto-validated recently
+            if (!lastMessage || !lastMessage.dataset.autoValidated) {
+                const autoMessage = addChatMessage(
+                    `✅ Great! I see you added the blocks correctly! ${validation.message}\n\nReady for the next step?`,
+                    'assistant',
+                    true
+                );
+                autoMessage.dataset.autoValidated = 'true';
+
+                // Update tutorial UI if it exists
+                const currentStepIndex = tutorialSystem.currentStep;
+                updateTutorialStepUI(currentStepIndex, 'completed');
+            }
+        }
+    }, 1500); // Wait 1.5 seconds after last change
 }
 
 // Update generated code display
