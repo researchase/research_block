@@ -65,17 +65,16 @@ export class AIBuddy {
             // Build system prompt with context about the application
             const systemPrompt = this.buildSystemPrompt(blocklyWorkspace);
 
-            // Call Anthropic API
-            const response = await fetch('https://api.anthropic.com/v1/messages', {
+            // Call our proxy server instead of Anthropic API directly (to avoid CORS issues)
+            const proxyUrl = 'http://localhost:3001/api/chat';
+
+            const response = await fetch(proxyUrl, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
-                    'x-api-key': this.apiKey,
-                    'anthropic-version': '2023-06-01'
                 },
                 body: JSON.stringify({
-                    model: 'claude-3-5-sonnet-20241022',
-                    max_tokens: 1024,
+                    apiKey: this.apiKey,
                     system: systemPrompt,
                     messages: this.conversationHistory
                 })
@@ -83,7 +82,7 @@ export class AIBuddy {
 
             if (!response.ok) {
                 const error = await response.json();
-                throw new Error(error.error?.message || 'API request failed');
+                throw new Error(error.error?.message || error.message || 'API request failed');
             }
 
             const data = await response.json();

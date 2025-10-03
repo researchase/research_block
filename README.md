@@ -33,7 +33,17 @@ A visual programming environment for ESP32 microcontrollers using Blockly. Drag 
    npm run dev
    ```
 
-4. Open your browser to the URL shown (typically `http://localhost:5173`)
+4. **Important for AI Buddy**: In a separate terminal, start the API proxy server:
+   ```bash
+   npm run dev:proxy
+   ```
+
+   Or run both together:
+   ```bash
+   npm run dev:all
+   ```
+
+5. Open your browser to the URL shown (typically `http://localhost:5173`)
 
 ## Setting Up AI Buddy (Optional)
 
@@ -48,13 +58,14 @@ AI Buddy is an intelligent assistant powered by Anthropic's Claude that can help
 
 ### Configuring AI Buddy
 
-1. Open the application in your browser
-2. Click on the "AI Buddy" tab
-3. Click "Configure API Key" button
-4. Enter your Anthropic API key (starts with `sk-ant-`)
-5. Click "Save"
+1. Make sure the API proxy server is running (`npm run dev:proxy` or `npm run dev:all`)
+2. Open the application in your browser
+3. Click on the "AI Buddy" tab
+4. Click "Configure API Key" button
+5. Enter your Anthropic API key (starts with `sk-ant-`)
+6. Click "Save"
 
-Your API key is stored securely in your browser's local storage and never sent anywhere except directly to Anthropic's API.
+Your API key is stored securely in your browser's local storage and sent only to the local proxy server (http://localhost:3001), which then forwards requests to Anthropic's API. This avoids CORS issues while keeping your key secure.
 
 ### Using AI Buddy
 
