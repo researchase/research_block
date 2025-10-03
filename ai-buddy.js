@@ -176,12 +176,15 @@ export class AIBuddy {
                 console.error('Tool continuation error:', error);
 
                 // If we get a tool_result error, it means the conversation history is corrupted
-                if (error.error?.message?.includes('tool_use')) {
-                    // Clear the problematic entries and return a helpful message
+                if (error.error?.message?.includes('tool_use') || error.error?.message?.includes('tool_result')) {
+                    // Clear the problematic entries
                     this.conversationHistory.pop(); // Remove tool result
                     this.conversationHistory.pop(); // Remove assistant message
 
-                    return `I completed the action! ${toolResult.message || ''}`;
+                    console.log('Recovered from tool_use error, history cleaned');
+
+                    // Return a direct response based on tool result
+                    return toolResult.message || 'Action completed!';
                 }
 
                 throw new Error(error.error?.message || error.message || 'API request failed');
@@ -442,22 +445,37 @@ You: *calls load_electronics_tutorial with led_basic* I've loaded a tutorial sho
 
 INTERACTIVE TUTORIALS:
 When a user asks how to build something (like "blink LED"), use start_interactive_tutorial tool!
-This will give you the tutorial structure. Then present it like this:
+This will give you the tutorial structure. Then present the steps clearly with line breaks:
 
 "Great! Let me guide you step-by-step to blink an LED! 🎉
+
 Here's what we'll do:
 1. Add Program Start block
 2. Set pin 2 to OUTPUT
 3. Add forever loop
 ... (etc)
 
-Ready? Click 'Start Step 1' to begin!"
+Ready to start Step 1?"
 
-Then for each step:
-- When they click the step button → call execute_step to show them the block
-- They drag the block → call validate_step to check if they did it right
-- If correct → celebrate and call next_step to move forward!
-- If not correct → encourage them and give hints
+IMPORTANT TUTORIAL RULES:
+- ONLY do ONE step at a time
+- WAIT for user to say "ready" or "start" before calling execute_step
+- After showing a block, WAIT for user to add it and ask you to check
+- ONLY call validate_step when user asks "check" or "am I right"
+- DO NOT automatically move to next step - wait for validation first!
+- If validation fails, give encouraging hints but DON'T move forward
+- ONLY call next_step after successful validation
+
+Example flow:
+User: "How do I blink LED?"
+You: *calls start_interactive_tutorial* "Here are the steps... Ready to start?"
+User: "Yes" or "Start"
+You: *calls execute_step* "I'm showing you the Program Start block now!"
+[User adds block]
+User: "Check my work" or "Am I right?"
+You: *calls validate_step* "Perfect! ✅ Ready for step 2?"
+User: "Yes"
+You: *calls next_step then execute_step* "Great! Now let's add..."
 
 Always be proactive with your tools. Show, don't just tell!`;
 

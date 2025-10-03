@@ -592,14 +592,19 @@ function findAndShowBlock(query, silent = false) {
 // ============ AI Buddy Chat Functions ============
 
 // Add message to chat UI
-function addChatMessage(content, role = 'user') {
+function addChatMessage(content, role = 'user', allowHTML = false) {
     const messagesContainer = document.getElementById('ai-chat-messages');
     const messageDiv = document.createElement('div');
     messageDiv.className = `chat-message ${role}`;
 
     const contentDiv = document.createElement('div');
     contentDiv.className = 'chat-message-content';
-    contentDiv.textContent = content;
+
+    if (allowHTML && role === 'assistant') {
+        contentDiv.innerHTML = content;
+    } else {
+        contentDiv.textContent = content;
+    }
 
     const timeDiv = document.createElement('div');
     timeDiv.className = 'chat-message-time';
@@ -609,6 +614,8 @@ function addChatMessage(content, role = 'user') {
     messageDiv.appendChild(timeDiv);
     messagesContainer.appendChild(messageDiv);
     messagesContainer.scrollTop = messagesContainer.scrollHeight;
+
+    return messageDiv; // Return the message div for potential updates
 }
 
 // Show typing indicator
@@ -672,7 +679,10 @@ async function sendChatMessage() {
     try {
         const response = await aiBuddy.sendMessage(message, workspace);
         removeTypingIndicator();
-        addChatMessage(response, 'assistant');
+
+        // Format response with line breaks
+        const formattedResponse = response.replace(/\n/g, '<br>');
+        addChatMessage(formattedResponse, 'assistant', true);
 
         // Check if response mentions blocks and try to show them
         extractAndShowBlocks(response);
