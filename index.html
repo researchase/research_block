@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>ESP32 Blockly Programmer</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -41,7 +42,7 @@
                     <h3>Generated Code</h3>
                     <button id="copy-btn" class="btn-small">Copy</button>
                 </div>
-                <pre id="code-output"></pre>
+                <pre><code id="code-output" class="language-python"></code></pre>
             </div>
         </div>
 
@@ -127,6 +128,8 @@
     <!-- Blockly Toolbox -->
     <xml id="toolbox" style="display: none">
         <category name="ESP32 GPIO" colour="#5C81A6" expanded="true">
+            <block type="program_start"></block>
+            <block type="simple_program"></block>
             <block type="esp32_pin_mode"></block>
             <block type="esp32_digital_write"></block>
             <block type="esp32_digital_read"></block>
@@ -186,10 +189,18 @@
         <category name="Text" colour="#5CA6A6">
             <block type="text"></block>
         </category>
+        <category name="Functions" colour="#9B59B6">
+            <block type="function_definition"></block>
+            <block type="function_call"></block>
+            <block type="function_call_statement"></block>
+        </category>
         <category name="Utility" colour="#000000">
             <block type="esp32_comment"></block>
         </category>
-        <category name="Variables" colour="#A65C81" custom="VARIABLE"></category>
+        <category name="Variables" colour="#A65C81">
+            <block type="variable_assign"></block>
+            <block type="variable_get"></block>
+        </category>
     </xml>
 
     <script type="module" src="main.js"></script>

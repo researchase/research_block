@@ -86,3 +86,76 @@ Python.forBlock['esp32_comment'] = function(block) {
     const code = `# ${comment}\n`;
     return code;
 };
+
+// Program Start - Main entry point
+Python.forBlock['program_start'] = function(block) {
+    const setupCode = Python.statementToCode(block, 'SETUP');
+    const loopCode = Python.statementToCode(block, 'LOOP');
+
+    let code = '# Setup (runs once)\n';
+    code += setupCode || '# No setup code\n';
+    code += '\n# Main loop\n';
+    if (loopCode) {
+        code += `while True:\n${loopCode}`;
+    } else {
+        code += '# No loop code\n';
+    }
+    return code;
+};
+
+// Simple Program - Just code
+Python.forBlock['simple_program'] = function(block) {
+    const code = Python.statementToCode(block, 'CODE');
+    return code || '# Add your code here\n';
+};
+
+// Function Definition
+Python.forBlock['function_definition'] = function(block) {
+    const functionName = block.getFieldValue('FUNCTION_NAME');
+    const params = block.getFieldValue('PARAMS');
+    const code = Python.statementToCode(block, 'CODE');
+    const returnValue = Python.valueToCode(block, 'RETURN', Python.ORDER_NONE);
+
+    let funcCode = `def ${functionName}(${params}):\n`;
+    if (code) {
+        funcCode += code;
+    }
+    if (returnValue) {
+        funcCode += `    return ${returnValue}\n`;
+    } else if (!code) {
+        funcCode += `    pass\n`;
+    }
+    funcCode += '\n';
+    return funcCode;
+};
+
+// Function Call (returns value)
+Python.forBlock['function_call'] = function(block) {
+    const functionName = block.getFieldValue('FUNCTION_NAME');
+    const args = block.getFieldValue('ARGS');
+    const code = `${functionName}(${args})`;
+    return [code, Python.ORDER_FUNCTION_CALL];
+};
+
+// Function Call Statement
+Python.forBlock['function_call_statement'] = function(block) {
+    const functionName = block.getFieldValue('FUNCTION_NAME');
+    const args = block.getFieldValue('ARGS');
+    const code = `${functionName}(${args})\n`;
+    return code;
+};
+
+// Variable Assignment
+Python.forBlock['variable_assign'] = function(block) {
+    const varName = block.getFieldValue('VAR');
+    const value = Python.valueToCode(block, 'VALUE', Python.ORDER_NONE) || '0';
+    const code = `${varName} = ${value}\n`;
+    return code;
+};
+
+// Variable Get
+Python.forBlock['variable_get'] = function(block) {
+    const varName = block.getFieldValue('VAR');
+    const code = varName;
+    return [code, Python.ORDER_ATOMIC];
+};

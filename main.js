@@ -6,6 +6,13 @@ import './generators/custom_python_generator.js';
 import { arduinoGenerator } from './generators/arduino_generator.js';
 import { ESP32Serial } from './serial.js';
 import { MicroPythonFlasher } from './flasher.js';
+import hljs from 'highlight.js/lib/core';
+import python from 'highlight.js/lib/languages/python';
+import cpp from 'highlight.js/lib/languages/cpp';
+
+// Register languages for syntax highlighting
+hljs.registerLanguage('python', python);
+hljs.registerLanguage('cpp', cpp);
 
 let workspace;
 let currentLanguage = 'python';
@@ -51,7 +58,10 @@ function updateCode() {
         code = arduinoGenerator.workspaceToCode(workspace);
     }
 
+    // Apply syntax highlighting
     codeOutput.textContent = code;
+    delete codeOutput.dataset.highlighted;
+    hljs.highlightElement(codeOutput);
 }
 
 // Console logging
@@ -83,6 +93,15 @@ function updateButtonStates(connected) {
 // Event Listeners
 document.getElementById('language-select').addEventListener('change', (e) => {
     currentLanguage = e.target.value;
+
+    // Update code element class for syntax highlighting
+    const codeOutput = document.getElementById('code-output');
+    if (currentLanguage === 'python') {
+        codeOutput.className = 'language-python';
+    } else {
+        codeOutput.className = 'language-cpp';
+    }
+
     updateCode();
     updateButtonStates(isConnected);
 });
@@ -437,6 +456,9 @@ document.addEventListener('mouseup', () => {
 // AI Assistant - Find and show blocks
 function findAndShowBlock(query) {
     const blockMap = {
+        'program start': { category: null, blockType: 'program_start', description: 'Program Start' },
+        'start': { category: null, blockType: 'program_start', description: 'Program Start' },
+        'main': { category: null, blockType: 'program_start', description: 'Program Start' },
         'forever': { category: 'Loops', blockType: 'esp32_forever', description: 'Forever loop' },
         'forever loop': { category: 'Loops', blockType: 'esp32_forever', description: 'Forever loop' },
         'wait until': { category: 'Loops', blockType: 'esp32_wait_until', description: 'Wait until condition' },
@@ -480,6 +502,25 @@ function findAndShowBlock(query) {
     }
 
     if (match) {
+        // Check if query asks to "add" the block
+        const shouldAdd = query.toLowerCase().includes('add') ||
+                         query.toLowerCase().includes('create') ||
+                         query.toLowerCase().includes('insert');
+
+        if (match.category === null) {
+            // This is a top-level block (like program_start)
+            if (shouldAdd) {
+                const newBlock = workspace.newBlock(match.blockType);
+                newBlock.initSvg();
+                newBlock.render();
+                newBlock.moveBy(50, 50);
+                logToConsole(`Added "${match.description}" block to workspace`, 'success');
+            } else {
+                logToConsole(`"${match.description}" is at the top of the toolbox`, 'success');
+            }
+            return true;
+        }
+
         // Open the category
         const toolbox = workspace.getToolbox();
         const categories = toolbox.getToolboxItems();
@@ -488,10 +529,7 @@ function findAndShowBlock(query) {
             if (cat.getName() === match.category) {
                 toolbox.setSelectedItem(cat);
 
-                // Check if query asks to "add" the block
-                if (query.toLowerCase().includes('add') ||
-                    query.toLowerCase().includes('create') ||
-                    query.toLowerCase().includes('insert')) {
+                if (shouldAdd) {
                     // Add the block to workspace automatically
                     const newBlock = workspace.newBlock(match.blockType);
                     newBlock.initSvg();
@@ -507,7 +545,7 @@ function findAndShowBlock(query) {
         }
     }
 
-    logToConsole(`Couldn't find a block matching "${query}". Try terms like: forever, delay, led, wifi, button`, 'error');
+    logToConsole(`Couldn't find a block matching "${query}". Try: program start, forever, delay, led, wifi, button`, 'error');
     return false;
 }
 

@@ -79,17 +79,41 @@ Python.forBlock['esp32_serial_println'] = function(block) {
     return code;
 };
 
-// Override the workspaceToCode to add imports
+// Override the workspaceToCode to only generate code from program_start or simple_program block
 const originalWorkspaceToCode = Python.workspaceToCode.bind(Python);
 Python.workspaceToCode = function(workspace) {
-    let code = originalWorkspaceToCode(workspace);
+    this.init(workspace);
+    const blocks = workspace.getTopBlocks(true);
+
+    let programCode = '';
+    let functionCode = '';
+
+    // Collect all function definitions and find the main program block
+    for (let i = 0; i < blocks.length; i++) {
+        if (blocks[i].type === 'function_definition') {
+            functionCode += this.blockToCode(blocks[i]);
+        } else if (blocks[i].type === 'program_start' || blocks[i].type === 'simple_program') {
+            programCode = this.blockToCode(blocks[i]);
+        }
+    }
 
     // Add necessary imports at the beginning
     const imports = `from machine import Pin, ADC
 import time
 
 `;
-    return imports + code;
+
+    if (programCode || functionCode) {
+        return imports + functionCode + programCode;
+    }
+
+    // If no program block found, show helper message
+    return `# Add a "Program Start" or "Program" block to begin coding
+from machine import Pin, ADC
+import time
+
+# Your code will appear here once you add a program block
+`;
 };
 
 // Export the generator

@@ -179,3 +179,111 @@ Blockly.Blocks['esp32_comment'] = {
         this.setTooltip("Add a comment to your code");
     }
 };
+
+// Program Start Block - Main entry point
+Blockly.Blocks['program_start'] = {
+    init: function() {
+        this.appendDummyInput()
+            .appendField("🚀 Program Start");
+        this.appendStatementInput("SETUP")
+            .setCheck(null)
+            .appendField("Setup (runs once):");
+        this.appendStatementInput("LOOP")
+            .setCheck(null)
+            .appendField("Loop (runs forever):");
+        this.setColour(230);
+        this.setTooltip("Main program entry point - all code must connect here");
+        this.setDeletable(false);
+    }
+};
+
+// Simple Program Block - Just code, build your own loops
+Blockly.Blocks['simple_program'] = {
+    init: function() {
+        this.appendDummyInput()
+            .appendField("📝 Program");
+        this.appendStatementInput("CODE")
+            .setCheck(null)
+            .appendField("Code:");
+        this.setColour(230);
+        this.setTooltip("Simple program block - add your code and create your own loops");
+        this.setDeletable(false);
+    }
+};
+
+// Function Definition Block
+Blockly.Blocks['function_definition'] = {
+    init: function() {
+        this.appendDummyInput()
+            .appendField("⚙️ Function")
+            .appendField(new Blockly.FieldTextInput("myFunction"), "FUNCTION_NAME")
+            .appendField("(")
+            .appendField(new Blockly.FieldTextInput("param1, param2"), "PARAMS")
+            .appendField(")");
+        this.appendStatementInput("CODE")
+            .setCheck(null)
+            .appendField("Code:");
+        this.appendValueInput("RETURN")
+            .setCheck(null)
+            .appendField("Return:");
+        this.setColour(290);
+        this.setTooltip("Define a function with parameters and return value");
+    }
+};
+
+// Function Call Block
+Blockly.Blocks['function_call'] = {
+    init: function() {
+        this.appendDummyInput()
+            .appendField("📞 Call")
+            .appendField(new Blockly.FieldTextInput("myFunction"), "FUNCTION_NAME")
+            .appendField("(")
+            .appendField(new Blockly.FieldTextInput("arg1, arg2"), "ARGS")
+            .appendField(")");
+        this.setOutput(true, null);
+        this.setColour(290);
+        this.setTooltip("Call a function with arguments");
+    }
+};
+
+// Function Call Statement (doesn't return value)
+Blockly.Blocks['function_call_statement'] = {
+    init: function() {
+        this.appendDummyInput()
+            .appendField("📞 Call")
+            .appendField(new Blockly.FieldTextInput("myFunction"), "FUNCTION_NAME")
+            .appendField("(")
+            .appendField(new Blockly.FieldTextInput("arg1, arg2"), "ARGS")
+            .appendField(")");
+        this.setPreviousStatement(true, null);
+        this.setNextStatement(true, null);
+        this.setColour(290);
+        this.setTooltip("Call a function (as a statement)");
+    }
+};
+
+// Variable Assignment Block
+Blockly.Blocks['variable_assign'] = {
+    init: function() {
+        this.appendValueInput("VALUE")
+            .setCheck(null)
+            .appendField("Set")
+            .appendField(new Blockly.FieldTextInput("variable"), "VAR")
+            .appendField("to");
+        this.setPreviousStatement(true, null);
+        this.setNextStatement(true, null);
+        this.setColour(330);
+        this.setTooltip("Assign a value to a variable");
+    }
+};
+
+// Variable Get Block
+Blockly.Blocks['variable_get'] = {
+    init: function() {
+        this.appendDummyInput()
+            .appendField(new Blockly.FieldTextInput("variable"), "VAR");
+        this.setOutput(true, null);
+        this.setColour(330);
+        this.setTooltip("Get variable value");
+    }
+};

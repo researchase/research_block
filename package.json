@@ -8,12 +8,19 @@
     "build": "vite build",
     "preview": "vite preview"
   },
-  "keywords": ["esp32", "blockly", "visual-programming", "micropython", "arduino"],
+  "keywords": [
+    "esp32",
+    "blockly",
+    "visual-programming",
+    "micropython",
+    "arduino"
+  ],
   "author": "",
   "license": "MIT",
   "dependencies": {
     "blockly": "^11.0.0",
-    "esptool-js": "^0.4.0"
+    "esptool-js": "^0.4.0",
+    "highlight.js": "^11.11.1"
   },
   "devDependencies": {
     "vite": "^5.0.0"
