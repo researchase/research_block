@@ -56,6 +56,59 @@ export class AIBuddy {
     }
 
     /**
+     * Validate and clean conversation history
+     * Ensures every tool_use has a corresponding tool_result
+     */
+    validateAndCleanHistory() {
+        const cleanedHistory = [];
+        let pendingToolUse = null;
+
+        for (let i = 0; i < this.conversationHistory.length; i++) {
+            const message = this.conversationHistory[i];
+
+            if (message.role === 'assistant') {
+                // Check if this message has tool_use
+                const hasToolUse = Array.isArray(message.content) &&
+                    message.content.some(c => c.type === 'tool_use');
+
+                if (hasToolUse) {
+                    // Look ahead to see if next message has tool_result
+                    const nextMessage = this.conversationHistory[i + 1];
+                    const hasToolResult = nextMessage && nextMessage.role === 'user' &&
+                        Array.isArray(nextMessage.content) &&
+                        nextMessage.content.some(c => c.type === 'tool_result');
+
+                    if (hasToolResult) {
+                        // Valid pair - add both
+                        cleanedHistory.push(message);
+                        cleanedHistory.push(nextMessage);
+                        i++; // Skip the next one since we already added it
+                    } else {
+                        // Tool_use without result - skip this message
+                        console.warn('Skipping tool_use without tool_result');
+                        continue;
+                    }
+                } else {
+                    // Regular assistant message
+                    cleanedHistory.push(message);
+                }
+            } else if (message.role === 'user') {
+                // Check if this is a tool_result without preceding tool_use
+                const hasToolResult = Array.isArray(message.content) &&
+                    message.content.some(c => c.type === 'tool_result');
+
+                if (!hasToolResult) {
+                    // Regular user message
+                    cleanedHistory.push(message);
+                }
+                // If it's a tool_result, it should have been added with its tool_use above
+            }
+        }
+
+        this.conversationHistory = cleanedHistory;
+    }
+
+    /**
      * Send a message to Claude and get a response
      */
     async sendMessage(userMessage, blocklyWorkspace = null) {
@@ -68,6 +121,9 @@ export class AIBuddy {
             role: 'user',
             content: userMessage
         });
+
+        // Clean up history before sending to avoid tool_use/tool_result mismatches
+        this.validateAndCleanHistory();
 
         try {
             // Build system prompt with context about the application
@@ -156,6 +212,9 @@ export class AIBuddy {
         const proxyUrl = 'http://localhost:3001/api/chat';
         const systemPrompt = this.buildSystemPrompt(blocklyWorkspace);
         const tools = this.getAvailableTools();
+
+        // Clean history again before continuation
+        this.validateAndCleanHistory();
 
         try {
             const response = await fetch(proxyUrl, {
