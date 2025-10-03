@@ -25,7 +25,7 @@ Arduino.ORDER_NONE = 99;
 Arduino.forBlock['esp32_pin_mode'] = function(block) {
     const pin = block.getFieldValue('PIN');
     const mode = block.getFieldValue('MODE');
-    const code = `  pinMode(${pin}, ${mode});\n`;
+    const code = `pinMode(${pin}, ${mode});\n`;
     return code;
 };
 
@@ -33,7 +33,7 @@ Arduino.forBlock['esp32_pin_mode'] = function(block) {
 Arduino.forBlock['esp32_digital_write'] = function(block) {
     const pin = block.getFieldValue('PIN');
     const state = block.getFieldValue('STATE');
-    const code = `  digitalWrite(${pin}, ${state});\n`;
+    const code = `digitalWrite(${pin}, ${state});\n`;
     return code;
 };
 
@@ -51,38 +51,61 @@ Arduino.forBlock['esp32_analog_read'] = function(block) {
     return [code, Arduino.ORDER_ATOMIC];
 };
 
+// ADC Setup
+Arduino.forBlock['esp32_adc_setup'] = function(block) {
+    const pin = block.getFieldValue('PIN');
+    const atten = block.getFieldValue('ATTEN');
+
+    let attenValue;
+    if (atten === '0') attenValue = 'ADC_0db';
+    else if (atten === '2.5') attenValue = 'ADC_2_5db';
+    else if (atten === '6') attenValue = 'ADC_6db';
+    else attenValue = 'ADC_11db';
+
+    const code = `analogSetAttenuation(${attenValue});\n`;
+    return code;
+};
+
+// Analog Write (PWM)
+Arduino.forBlock['esp32_analog_write'] = function(block) {
+    const pin = block.getFieldValue('PIN');
+    const value = Arduino.valueToCode(block, 'VALUE', Arduino.ORDER_NONE) || '0';
+    const code = `analogWrite(${pin}, ${value});\n`;
+    return code;
+};
+
 // Delay
 Arduino.forBlock['esp32_delay'] = function(block) {
     const time = block.getFieldValue('TIME');
-    const code = `  delay(${time});\n`;
+    const code = `delay(${time});\n`;
     return code;
 };
 
 // Delay Microseconds
 Arduino.forBlock['esp32_delay_microseconds'] = function(block) {
     const time = block.getFieldValue('TIME');
-    const code = `  delayMicroseconds(${time});\n`;
+    const code = `delayMicroseconds(${time});\n`;
     return code;
 };
 
 // Serial Begin
 Arduino.forBlock['esp32_serial_begin'] = function(block) {
     const baud = block.getFieldValue('BAUD');
-    const code = `  Serial.begin(${baud});\n`;
+    const code = `Serial.begin(${baud});\n`;
     return code;
 };
 
 // Serial Print
 Arduino.forBlock['esp32_serial_print'] = function(block) {
     const text = Arduino.valueToCode(block, 'TEXT', Arduino.ORDER_NONE) || '""';
-    const code = `  Serial.print(${text});\n`;
+    const code = `Serial.print(${text});\n`;
     return code;
 };
 
 // Serial Println
 Arduino.forBlock['esp32_serial_println'] = function(block) {
     const text = Arduino.valueToCode(block, 'TEXT', Arduino.ORDER_NONE) || '""';
-    const code = `  Serial.println(${text});\n`;
+    const code = `Serial.println(${text});\n`;
     return code;
 };
 
@@ -106,7 +129,7 @@ Arduino.forBlock['controls_repeat_ext'] = function(block) {
     const times = Arduino.valueToCode(block, 'TIMES', Arduino.ORDER_NONE) || '0';
     let branch = Arduino.statementToCode(block, 'DO');
     branch = Arduino.addLoopTrap(branch, block);
-    const code = `  for (int i = 0; i < ${times}; i++) {\n${branch}  }\n`;
+    const code = `for (int i = 0; i < ${times}; i++) {\n${branch}}\n`;
     return code;
 };
 
@@ -118,13 +141,17 @@ Arduino.forBlock['controls_whileUntil'] = function(block) {
     }
     let branch = Arduino.statementToCode(block, 'DO');
     branch = Arduino.addLoopTrap(branch, block);
-    return `  while (${condition}) {\n${branch}  }\n`;
+    return `while (${condition}) {\n${branch}}\n`;
 };
 
 // Program Start Block
 Arduino.forBlock['program_start'] = function(block) {
+    // Get code without extra indentation by temporarily setting INDENT
+    const originalIndent = Arduino.INDENT;
+    Arduino.INDENT = '  ';
     const setupCode = Arduino.statementToCode(block, 'SETUP');
     const loopCode = Arduino.statementToCode(block, 'LOOP');
+    Arduino.INDENT = originalIndent;
 
     const fullCode = `void setup() {
 ${setupCode || '  // No setup code\n'}
@@ -139,7 +166,10 @@ ${loopCode || '  // No loop code\n'}
 
 // Simple Program Block
 Arduino.forBlock['simple_program'] = function(block) {
+    const originalIndent = Arduino.INDENT;
+    Arduino.INDENT = '  ';
     const code = Arduino.statementToCode(block, 'CODE');
+    Arduino.INDENT = originalIndent;
 
     const fullCode = `void setup() {
   // Add setup code in your main program
@@ -182,21 +212,21 @@ Arduino.forBlock['function_call'] = function(block) {
 Arduino.forBlock['function_call_statement'] = function(block) {
     const functionName = block.getFieldValue('FUNCTION_NAME');
     const args = block.getFieldValue('ARGS');
-    const code = `  ${functionName}(${args});\n`;
+    const code = `${functionName}(${args});\n`;
     return code;
 };
 
 // Variable Assignment
 Arduino.forBlock['variable_assign'] = function(block) {
-    const varName = block.getFieldValue('VAR');
+    const varName = Arduino.getVariableName(block.getFieldValue('VAR'));
     const value = Arduino.valueToCode(block, 'VALUE', Arduino.ORDER_NONE) || '0';
-    const code = `  ${varName} = ${value};\n`;
+    const code = `${varName} = ${value};\n`;
     return code;
 };
 
 // Variable Get
 Arduino.forBlock['variable_get'] = function(block) {
-    const varName = block.getFieldValue('VAR');
+    const varName = Arduino.getVariableName(block.getFieldValue('VAR'));
     const code = varName;
     return [code, Arduino.ORDER_ATOMIC];
 };

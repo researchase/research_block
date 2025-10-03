@@ -89,7 +89,12 @@ Python.forBlock['esp32_comment'] = function(block) {
 
 // Program Start - Main entry point
 Python.forBlock['program_start'] = function(block) {
+    // Disable indentation for top-level code
+    const originalIndent = Python.INDENT;
+    Python.INDENT = '';
     const setupCode = Python.statementToCode(block, 'SETUP');
+    Python.INDENT = originalIndent;
+
     const loopCode = Python.statementToCode(block, 'LOOP');
 
     let code = '# Setup (runs once)\n';
@@ -105,7 +110,10 @@ Python.forBlock['program_start'] = function(block) {
 
 // Simple Program - Just code
 Python.forBlock['simple_program'] = function(block) {
+    const originalIndent = Python.INDENT;
+    Python.INDENT = '';
     const code = Python.statementToCode(block, 'CODE');
+    Python.INDENT = originalIndent;
     return code || '# Add your code here\n';
 };
 
@@ -147,7 +155,7 @@ Python.forBlock['function_call_statement'] = function(block) {
 
 // Variable Assignment
 Python.forBlock['variable_assign'] = function(block) {
-    const varName = block.getFieldValue('VAR');
+    const varName = Python.getVariableName(block.getFieldValue('VAR'));
     const value = Python.valueToCode(block, 'VALUE', Python.ORDER_NONE) || '0';
     const code = `${varName} = ${value}\n`;
     return code;
@@ -155,7 +163,7 @@ Python.forBlock['variable_assign'] = function(block) {
 
 // Variable Get
 Python.forBlock['variable_get'] = function(block) {
-    const varName = block.getFieldValue('VAR');
+    const varName = Python.getVariableName(block.getFieldValue('VAR'));
     const code = varName;
     return [code, Python.ORDER_ATOMIC];
 };

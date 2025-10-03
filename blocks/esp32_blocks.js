@@ -61,6 +61,41 @@ Blockly.Blocks['esp32_analog_read'] = {
     }
 };
 
+// ADC Setup Block
+Blockly.Blocks['esp32_adc_setup'] = {
+    init: function() {
+        this.appendDummyInput()
+            .appendField("setup ADC pin")
+            .appendField(new Blockly.FieldNumber(34, 0, 39), "PIN")
+            .appendField("attenuation")
+            .appendField(new Blockly.FieldDropdown([
+                ["0dB (0-1.1V)", "0"],
+                ["2.5dB (0-1.5V)", "2.5"],
+                ["6dB (0-2.2V)", "6"],
+                ["11dB (0-3.6V)", "11"]
+            ]), "ATTEN");
+        this.setPreviousStatement(true, null);
+        this.setNextStatement(true, null);
+        this.setColour(230);
+        this.setTooltip("Configure ADC pin with attenuation (voltage range)");
+    }
+};
+
+// Analog Write (PWM) Block
+Blockly.Blocks['esp32_analog_write'] = {
+    init: function() {
+        this.appendValueInput("VALUE")
+            .setCheck("Number")
+            .appendField("analog write pin")
+            .appendField(new Blockly.FieldNumber(25, 0, 39), "PIN")
+            .appendField("value");
+        this.setPreviousStatement(true, null);
+        this.setNextStatement(true, null);
+        this.setColour(230);
+        this.setTooltip("Write analog value using PWM (0-255)");
+    }
+};
+
 // Delay Block
 Blockly.Blocks['esp32_delay'] = {
     init: function() {

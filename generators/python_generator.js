@@ -44,6 +44,29 @@ Python.forBlock['esp32_analog_read'] = function(block) {
     return [code, Python.ORDER_FUNCTION_CALL];
 };
 
+// ADC Setup
+Python.forBlock['esp32_adc_setup'] = function(block) {
+    const pin = block.getFieldValue('PIN');
+    const atten = block.getFieldValue('ATTEN');
+
+    let attenValue;
+    if (atten === '0') attenValue = 'ADC.ATTN_0DB';
+    else if (atten === '2.5') attenValue = 'ADC.ATTN_2_5DB';
+    else if (atten === '6') attenValue = 'ADC.ATTN_6DB';
+    else attenValue = 'ADC.ATTN_11DB';
+
+    const code = `adc${pin} = ADC(Pin(${pin}))\nadc${pin}.atten(${attenValue})\n`;
+    return code;
+};
+
+// Analog Write (PWM)
+Python.forBlock['esp32_analog_write'] = function(block) {
+    const pin = block.getFieldValue('PIN');
+    const value = Python.valueToCode(block, 'VALUE', Python.ORDER_NONE) || '0';
+    const code = `pwm${pin}.duty(int((${value} / 255) * 1023))\n`;
+    return code;
+};
+
 // Delay
 Python.forBlock['esp32_delay'] = function(block) {
     const time = block.getFieldValue('TIME');

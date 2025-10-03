@@ -193,7 +193,7 @@ Blockly.Blocks['program_start'] = {
             .appendField("Loop (runs forever):");
         this.setColour(230);
         this.setTooltip("Main program entry point - all code must connect here");
-        this.setDeletable(false);
+        this.setDeletable(true);
     }
 };
 
@@ -201,13 +201,13 @@ Blockly.Blocks['program_start'] = {
 Blockly.Blocks['simple_program'] = {
     init: function() {
         this.appendDummyInput()
-            .appendField("📝 Program");
+            .appendField("🚀 Program");
         this.appendStatementInput("CODE")
             .setCheck(null)
             .appendField("Code:");
         this.setColour(230);
         this.setTooltip("Simple program block - add your code and create your own loops");
-        this.setDeletable(false);
+        this.setDeletable(true);
     }
 };
 
@@ -231,12 +231,36 @@ Blockly.Blocks['function_definition'] = {
     }
 };
 
+// Helper function to get list of defined functions
+function getFunctionList() {
+    const workspace = Blockly.getMainWorkspace();
+    if (!workspace) return [['(no functions)', 'none']];
+
+    const functionBlocks = workspace.getBlocksByType('function_definition', false);
+    const functions = [];
+
+    for (let i = 0; i < functionBlocks.length; i++) {
+        const funcName = functionBlocks[i].getFieldValue('FUNCTION_NAME');
+        if (funcName) {
+            functions.push([funcName, funcName]);
+        }
+    }
+
+    if (functions.length === 0) {
+        return [['(no functions)', 'none']];
+    }
+
+    return functions;
+}
+
 // Function Call Block
 Blockly.Blocks['function_call'] = {
     init: function() {
         this.appendDummyInput()
             .appendField("📞 Call")
-            .appendField(new Blockly.FieldTextInput("myFunction"), "FUNCTION_NAME")
+            .appendField(new Blockly.FieldDropdown(function() {
+                return getFunctionList();
+            }), "FUNCTION_NAME")
             .appendField("(")
             .appendField(new Blockly.FieldTextInput("arg1, arg2"), "ARGS")
             .appendField(")");
@@ -251,7 +275,9 @@ Blockly.Blocks['function_call_statement'] = {
     init: function() {
         this.appendDummyInput()
             .appendField("📞 Call")
-            .appendField(new Blockly.FieldTextInput("myFunction"), "FUNCTION_NAME")
+            .appendField(new Blockly.FieldDropdown(function() {
+                return getFunctionList();
+            }), "FUNCTION_NAME")
             .appendField("(")
             .appendField(new Blockly.FieldTextInput("arg1, arg2"), "ARGS")
             .appendField(")");
@@ -268,7 +294,7 @@ Blockly.Blocks['variable_assign'] = {
         this.appendValueInput("VALUE")
             .setCheck(null)
             .appendField("Set")
-            .appendField(new Blockly.FieldTextInput("variable"), "VAR")
+            .appendField(new Blockly.FieldVariable("variable"), "VAR")
             .appendField("to");
         this.setPreviousStatement(true, null);
         this.setNextStatement(true, null);
@@ -281,7 +307,7 @@ Blockly.Blocks['variable_assign'] = {
 Blockly.Blocks['variable_get'] = {
     init: function() {
         this.appendDummyInput()
-            .appendField(new Blockly.FieldTextInput("variable"), "VAR");
+            .appendField(new Blockly.FieldVariable("variable"), "VAR");
         this.setOutput(true, null);
         this.setColour(330);
         this.setTooltip("Get variable value");
