@@ -7,6 +7,7 @@ import { arduinoGenerator } from './generators/arduino_generator.js';
 import { ESP32Serial } from './serial.js';
 import { MicroPythonFlasher } from './flasher.js';
 import { AIBuddy } from './ai-buddy.js';
+import { TutorialSystem } from './tutorial-system.js';
 import hljs from 'highlight.js/lib/core';
 import python from 'highlight.js/lib/languages/python';
 import cpp from 'highlight.js/lib/languages/cpp';
@@ -23,6 +24,7 @@ let currentLanguage = 'python';
 let esp32Serial = new ESP32Serial();
 let flasher = new MicroPythonFlasher();
 let aiBuddy = new AIBuddy();
+let tutorialSystem = null;
 let isConnected = false;
 
 // Three.js variables
@@ -956,6 +958,10 @@ window.addEventListener('load', () => {
     updateButtonStates(false);
     updateApiKeyStatus();
 
+    // Initialize tutorial system
+    tutorialSystem = new TutorialSystem(workspace, loadFBXFile);
+    aiBuddy.setTutorialSystem(tutorialSystem);
+
     // Show welcome message in AI Buddy
     const messagesContainer = document.getElementById('ai-chat-messages');
     if (messagesContainer && messagesContainer.children.length === 0) {
@@ -963,13 +969,14 @@ window.addEventListener('load', () => {
         welcomeDiv.className = 'chat-message assistant';
         welcomeDiv.innerHTML = `
             <div class="chat-message-content">
-                👋 Hi! I'm AI Buddy, your programming assistant. I can help you:
-                <br>• Find the right blocks for your project
-                <br>• Explain how ESP32 and blocks work
-                <br>• Suggest solutions to build things
-                <br>• Answer questions about MicroPython and Arduino
+                👋 Hi! I'm AI Buddy, your interactive programming teacher! I can:
+                <br>• ✨ <strong>Show you</strong> where blocks are (not just tell you!)
+                <br>• 📺 Load electronics wiring tutorials
+                <br>• 🎯 Guide you step-by-step through building projects
+                <br>• ✅ Check your work and celebrate your progress
+                <br>• 💡 Answer any questions about programming
                 <br><br>
-                ${aiBuddy.hasApiKey() ? 'Ask me anything!' : 'Click "Configure API Key" to get started!'}
+                ${aiBuddy.hasApiKey() ? 'Try asking: "Where is the if block?" or "How do I blink an LED?"' : '⚠️ Click "Configure API Key" to get started!'}
             </div>
         `;
         messagesContainer.appendChild(welcomeDiv);

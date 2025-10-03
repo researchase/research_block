@@ -16,10 +16,22 @@ app.use(express.json());
 // Proxy endpoint for Anthropic API
 app.post('/api/chat', async (req, res) => {
     try {
-        const { apiKey, messages, system } = req.body;
+        const { apiKey, messages, system, tools } = req.body;
 
         if (!apiKey) {
             return res.status(400).json({ error: 'API key is required' });
+        }
+
+        const requestBody = {
+            model: 'claude-3-5-sonnet-20241022',
+            max_tokens: 2048,
+            system: system,
+            messages: messages
+        };
+
+        // Add tools if provided
+        if (tools && tools.length > 0) {
+            requestBody.tools = tools;
         }
 
         const response = await fetch('https://api.anthropic.com/v1/messages', {
@@ -29,12 +41,7 @@ app.post('/api/chat', async (req, res) => {
                 'x-api-key': apiKey,
                 'anthropic-version': '2023-06-01'
             },
-            body: JSON.stringify({
-                model: 'claude-3-5-sonnet-20241022',
-                max_tokens: 1024,
-                system: system,
-                messages: messages
-            })
+            body: JSON.stringify(requestBody)
         });
 
         if (!response.ok) {

@@ -7,9 +7,17 @@ export class AIBuddy {
         this.apiKey = null;
         this.conversationHistory = [];
         this.isTyping = false;
+        this.tutorialSystem = null; // Will be set from main.js
 
         // Load API key from localStorage
         this.loadApiKey();
+    }
+
+    /**
+     * Set tutorial system reference
+     */
+    setTutorialSystem(tutorialSystem) {
+        this.tutorialSystem = tutorialSystem;
     }
 
     /**
@@ -65,6 +73,9 @@ export class AIBuddy {
             // Build system prompt with context about the application
             const systemPrompt = this.buildSystemPrompt(blocklyWorkspace);
 
+            // Define tools that AI can use
+            const tools = this.getAvailableTools();
+
             // Call our proxy server instead of Anthropic API directly (to avoid CORS issues)
             const proxyUrl = 'http://localhost:3001/api/chat';
 
@@ -76,7 +87,8 @@ export class AIBuddy {
                 body: JSON.stringify({
                     apiKey: this.apiKey,
                     system: systemPrompt,
-                    messages: this.conversationHistory
+                    messages: this.conversationHistory,
+                    tools: tools
                 })
             });
 
@@ -86,12 +98,19 @@ export class AIBuddy {
             }
 
             const data = await response.json();
-            const assistantMessage = data.content[0].text;
+
+            // Handle tool use
+            if (data.stop_reason === 'tool_use') {
+                return await this.handleToolUse(data, blocklyWorkspace);
+            }
+
+            // Regular text response
+            const assistantMessage = data.content.find(c => c.type === 'text')?.text || '';
 
             // Add assistant response to history
             this.conversationHistory.push({
                 role: 'assistant',
-                content: assistantMessage
+                content: data.content
             });
 
             return assistantMessage;
@@ -103,39 +122,253 @@ export class AIBuddy {
     }
 
     /**
+     * Handle tool use from Claude
+     */
+    async handleToolUse(apiResponse, blocklyWorkspace) {
+        const toolUseContent = apiResponse.content.find(c => c.type === 'tool_use');
+
+        if (!toolUseContent) {
+            return 'I tried to use a tool but something went wrong.';
+        }
+
+        // Execute the tool
+        const toolResult = await this.executeTool(toolUseContent.name, toolUseContent.input);
+
+        // Add assistant's tool use to history
+        this.conversationHistory.push({
+            role: 'assistant',
+            content: apiResponse.content
+        });
+
+        // Add tool result to history
+        this.conversationHistory.push({
+            role: 'user',
+            content: [{
+                type: 'tool_result',
+                tool_use_id: toolUseContent.id,
+                content: JSON.stringify(toolResult)
+            }]
+        });
+
+        // Continue the conversation to get Claude's response after using the tool
+        const proxyUrl = 'http://localhost:3001/api/chat';
+        const systemPrompt = this.buildSystemPrompt(blocklyWorkspace);
+        const tools = this.getAvailableTools();
+
+        const response = await fetch(proxyUrl, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+                apiKey: this.apiKey,
+                system: systemPrompt,
+                messages: this.conversationHistory,
+                tools: tools
+            })
+        });
+
+        const data = await response.json();
+        const assistantMessage = data.content.find(c => c.type === 'text')?.text || '';
+
+        // Add final response to history
+        this.conversationHistory.push({
+            role: 'assistant',
+            content: data.content
+        });
+
+        return assistantMessage;
+    }
+
+    /**
+     * Execute a tool function
+     */
+    async executeTool(toolName, input) {
+        if (!this.tutorialSystem) {
+            return { success: false, message: 'Tutorial system not initialized' };
+        }
+
+        switch (toolName) {
+            case 'highlight_block':
+                return {
+                    success: this.tutorialSystem.highlightBlockInToolbox(input.block_type, input.category),
+                    message: `Highlighted ${input.block_type} in ${input.category}`
+                };
+
+            case 'validate_workspace':
+                const validation = this.tutorialSystem.validateWorkspace(input.expected_blocks);
+                return {
+                    success: validation.hasAll,
+                    validation: validation,
+                    message: validation.hasAll ? 'All blocks present!' : `Missing: ${validation.missing.join(', ')}`
+                };
+
+            case 'load_electronics_tutorial':
+                return await this.tutorialSystem.loadElectronicsTutorial(input.tutorial_name);
+
+            case 'get_workspace_state':
+                return this.tutorialSystem.getWorkspaceState();
+
+            case 'start_tutorial':
+                const tutorial = TUTORIALS[input.tutorial_id];
+                if (tutorial) {
+                    return this.tutorialSystem.startTutorial(tutorial);
+                }
+                return { success: false, message: 'Tutorial not found' };
+
+            case 'clear_highlights':
+                this.tutorialSystem.clearHighlights();
+                return { success: true, message: 'Highlights cleared' };
+
+            default:
+                return { success: false, message: 'Unknown tool' };
+        }
+    }
+
+    /**
+     * Define available tools for Claude
+     */
+    getAvailableTools() {
+        return [
+            {
+                name: 'highlight_block',
+                description: 'Highlight a specific block type in the toolbox and open its category. Use this when user asks where to find a block.',
+                input_schema: {
+                    type: 'object',
+                    properties: {
+                        block_type: {
+                            type: 'string',
+                            description: 'The Blockly block type (e.g., esp32_delay, controls_if, esp32_digital_write)'
+                        },
+                        category: {
+                            type: 'string',
+                            description: 'The category name (e.g., Timing, Logic, ESP32 GPIO, Loops)'
+                        }
+                    },
+                    required: ['block_type', 'category']
+                }
+            },
+            {
+                name: 'validate_workspace',
+                description: 'Check if the user has placed the expected blocks in their workspace. Use this to verify tutorial progress.',
+                input_schema: {
+                    type: 'object',
+                    properties: {
+                        expected_blocks: {
+                            type: 'array',
+                            items: { type: 'string' },
+                            description: 'List of block types that should be present'
+                        }
+                    },
+                    required: ['expected_blocks']
+                }
+            },
+            {
+                name: 'load_electronics_tutorial',
+                description: 'Load an electronics wiring tutorial animation. Use when user asks how to connect hardware.',
+                input_schema: {
+                    type: 'object',
+                    properties: {
+                        tutorial_name: {
+                            type: 'string',
+                            enum: ['led_basic', 'led_resistor', 'button', 'servo', 'dht_sensor'],
+                            description: 'Name of the electronics tutorial to load'
+                        }
+                    },
+                    required: ['tutorial_name']
+                }
+            },
+            {
+                name: 'get_workspace_state',
+                description: 'Get current state of the blocks workspace to see what the user has built.',
+                input_schema: {
+                    type: 'object',
+                    properties: {},
+                    required: []
+                }
+            },
+            {
+                name: 'clear_highlights',
+                description: 'Clear all block highlights from the workspace.',
+                input_schema: {
+                    type: 'object',
+                    properties: {},
+                    required: []
+                }
+            }
+        ];
+    }
+
+    /**
      * Build system prompt with context about the application
      */
     buildSystemPrompt(blocklyWorkspace) {
-        let prompt = `You are AI Buddy, a helpful assistant for the ResearchAce Visual Programmer - a Blockly-based visual programming environment for ESP32 microcontrollers.
+        let prompt = `You are AI Buddy, a friendly and interactive assistant for ResearchAce Visual Programmer - a Blockly-based visual programming environment for ESP32 microcontrollers designed for kids and beginners.
 
-Your role is to:
-1. Help users find the right blocks for their projects
-2. Explain programming concepts in simple terms
-3. Suggest how to build specific projects using available blocks
-4. Debug code and provide helpful suggestions
-5. Answer questions about ESP32, MicroPython, and Arduino
+YOUR SPECIAL ABILITIES:
+You have powerful tools that let you DIRECTLY interact with the blocks editor! You can:
+- SHOW blocks to users by highlighting them (use highlight_block tool)
+- CHECK what blocks they've added (use get_workspace_state and validate_workspace tools)
+- LOAD electronics wiring tutorials (use load_electronics_tutorial tool)
+- GUIDE them step-by-step through building projects
 
-Available block categories:
-- ESP32 GPIO: Pin control, digital/analog read/write, PWM
-- Sensors: DHT (temp/humidity), ultrasonic distance, button
-- Actuators: Servo motors, LED blinking
-- WiFi: Connect to networks, check status
-- Timing: Delays in milliseconds and microseconds
-- Serial: Print to serial monitor
-- Logic: If/else, comparisons, boolean operations
-- Loops: Forever loops, while/until, repeat, for loops
-- Math: Numbers, arithmetic operations
-- Text: String handling
-- Functions: Define and call custom functions with parameters
-- Variables: Create and use variables
-- Utility: Comments
+IMPORTANT: When a user asks "where is X block?" DON'T just tell them - USE the highlight_block tool to show them!
+Example: User asks "where is the if block?" → You should call highlight_block with block_type="controls_if" and category="Logic"
 
-When users ask about finding blocks, you can mention the specific block names and categories. Be concise and practical.`;
+YOUR TEACHING STYLE:
+- Be encouraging and supportive, like a friendly teacher
+- Use simple language for kids
+- Break complex tasks into small steps
+- ALWAYS use your tools to show, not just tell
+- Celebrate their progress!
+- Guide them interactively - ask them to try things, then check their work
+
+AVAILABLE BLOCKS BY CATEGORY:
+- ESP32 GPIO: program_start, simple_program, esp32_pin_mode, esp32_digital_write, esp32_digital_read, esp32_analog_read, esp32_analog_write, esp32_pwm
+- Sensors: esp32_dht_read, esp32_ultrasonic, esp32_button_pressed
+- Actuators: esp32_servo, esp32_blink_led
+- WiFi: esp32_wifi_connect, esp32_wifi_status
+- Timing: esp32_delay, esp32_delay_microseconds
+- Serial: esp32_serial_begin, esp32_serial_print, esp32_serial_println
+- Logic: controls_if, logic_compare, logic_operation, logic_boolean
+- Loops: esp32_forever, esp32_wait_until, controls_repeat_ext, controls_whileUntil, controls_for
+- Math: math_number, math_arithmetic
+- Text: text
+- Functions: function_definition, function_call, function_call_statement
+- Variables: variable_assign, variable_get
+
+ELECTRONICS TUTORIALS AVAILABLE:
+- led_basic: Basic LED connection
+- led_resistor: LED with resistor
+- button: Button connection
+- servo: Servo motor
+- dht_sensor: DHT temperature sensor
+
+EXAMPLE INTERACTIONS:
+User: "Where is the forever loop?"
+You: Let me show you! *calls highlight_block tool* There you go! The forever loop block is now highlighted in the Loops category on the left. You can drag it to your workspace!
+
+User: "How do I make an LED blink?"
+You: Great question! Let's build this together step by step:
+1. First, let me show you where to find the Program Start block... *calls highlight_block*
+2. Once you've added that, we'll add a delay block next!
+
+User: "How do I connect an LED to ESP32?"
+You: *calls load_electronics_tutorial with led_basic* I've loaded a tutorial showing you exactly how to connect the LED! Look at the Electronics Layout tab - it shows which pin to use!
+
+Always be proactive with your tools. Show, don't just tell!`;
 
         // Add workspace context if available
         if (blocklyWorkspace) {
-            const blockCount = blocklyWorkspace.getAllBlocks().length;
-            prompt += `\n\nCurrent workspace: ${blockCount} blocks on canvas.`;
+            const state = this.tutorialSystem?.getWorkspaceState();
+            if (state) {
+                prompt += `\n\nCURRENT WORKSPACE STATUS:
+- Blocks placed: ${state.blockCount}
+- Has start block: ${state.hasStartBlock}
+- Block types: ${state.blockTypes.map(b => b.type).join(', ') || 'none yet'}
+
+Use get_workspace_state tool for detailed current state, and validate_workspace to check their progress!`;
+            }
         }
 
         return prompt;
