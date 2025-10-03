@@ -143,11 +143,13 @@ export class AIBuddy {
         // Add tool result to history
         this.conversationHistory.push({
             role: 'user',
-            content: [{
-                type: 'tool_result',
-                tool_use_id: toolUseContent.id,
-                content: JSON.stringify(toolResult)
-            }]
+            content: [
+                {
+                    type: 'tool_result',
+                    tool_use_id: toolUseContent.id,
+                    content: JSON.stringify(toolResult)
+                }
+            ]
         });
 
         // Continue the conversation to get Claude's response after using the tool
@@ -155,29 +157,51 @@ export class AIBuddy {
         const systemPrompt = this.buildSystemPrompt(blocklyWorkspace);
         const tools = this.getAvailableTools();
 
-        const response = await fetch(proxyUrl, {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-            },
-            body: JSON.stringify({
-                apiKey: this.apiKey,
-                system: systemPrompt,
-                messages: this.conversationHistory,
-                tools: tools
-            })
-        });
+        try {
+            const response = await fetch(proxyUrl, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    apiKey: this.apiKey,
+                    system: systemPrompt,
+                    messages: this.conversationHistory,
+                    tools: tools
+                })
+            });
 
-        const data = await response.json();
-        const assistantMessage = data.content.find(c => c.type === 'text')?.text || '';
+            if (!response.ok) {
+                const error = await response.json();
+                console.error('Tool continuation error:', error);
 
-        // Add final response to history
-        this.conversationHistory.push({
-            role: 'assistant',
-            content: data.content
-        });
+                // If we get a tool_result error, it means the conversation history is corrupted
+                if (error.error?.message?.includes('tool_use')) {
+                    // Clear the problematic entries and return a helpful message
+                    this.conversationHistory.pop(); // Remove tool result
+                    this.conversationHistory.pop(); // Remove assistant message
 
-        return assistantMessage;
+                    return `I completed the action! ${toolResult.message || ''}`;
+                }
+
+                throw new Error(error.error?.message || error.message || 'API request failed');
+            }
+
+            const data = await response.json();
+            const assistantMessage = data.content.find(c => c.type === 'text')?.text || '';
+
+            // Add final response to history
+            this.conversationHistory.push({
+                role: 'assistant',
+                content: data.content
+            });
+
+            return assistantMessage;
+        } catch (error) {
+            // If continuation fails, return the tool result message
+            console.error('Error continuing after tool use:', error);
+            return `I ${toolResult.success ? 'completed' : 'tried'} the action. ${toolResult.message || ''}`;
+        }
     }
 
     /**

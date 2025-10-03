@@ -751,6 +751,25 @@ document.getElementById('remove-api-key-btn').addEventListener('click', () => {
     }
 });
 
+// Clear chat history
+document.getElementById('clear-chat-btn').addEventListener('click', () => {
+    if (confirm('Clear chat history? This will start a fresh conversation.')) {
+        aiBuddy.clearHistory();
+        const messagesContainer = document.getElementById('ai-chat-messages');
+        messagesContainer.innerHTML = '';
+
+        // Re-add welcome message
+        const welcomeDiv = document.createElement('div');
+        welcomeDiv.className = 'chat-message assistant';
+        welcomeDiv.innerHTML = `
+            <div class="chat-message-content">
+                👋 Chat cleared! I'm ready to help you again. Ask me anything!
+            </div>
+        `;
+        messagesContainer.appendChild(welcomeDiv);
+    }
+});
+
 // Initialize Three.js scene
 function initThreeJS() {
     const container = document.getElementById('three-container');
