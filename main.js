@@ -73,6 +73,28 @@ function initBlockly() {
     });
 }
 
+// Create confetti celebration
+function createConfetti() {
+    const colors = ['#f093fb', '#f5576c', '#4facfe', '#00f2fe', '#43e97b', '#38f9d7', '#fa709a', '#fee140'];
+    const confettiCount = 50;
+
+    for (let i = 0; i < confettiCount; i++) {
+        setTimeout(() => {
+            const confetti = document.createElement('div');
+            confetti.className = 'confetti';
+            confetti.style.left = Math.random() * window.innerWidth + 'px';
+            confetti.style.top = '-10px';
+            confetti.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+            confetti.style.animationDelay = Math.random() * 0.5 + 's';
+            confetti.style.animationDuration = (Math.random() * 2 + 2) + 's';
+            document.body.appendChild(confetti);
+
+            // Remove after animation
+            setTimeout(() => confetti.remove(), 5000);
+        }, i * 30);
+    }
+}
+
 // Auto-check tutorial progress when blocks change
 let checkTimeout = null;
 function checkTutorialProgress() {
@@ -90,8 +112,24 @@ function checkTutorialProgress() {
 
             // Check if we haven't already auto-validated recently
             if (!lastMessage || !lastMessage.dataset.autoValidated) {
+                // Celebration effects!
+                createConfetti();
+
+                // Add celebration message
+                const celebrations = [
+                    '🎉 Awesome! You nailed it!',
+                    '⭐ Perfect! You\'re doing great!',
+                    '🌟 Excellent work!',
+                    '🎊 Fantastic! Keep it up!',
+                    '💫 You\'re a natural!',
+                    '🚀 Amazing job!',
+                    '✨ Brilliant! Well done!'
+                ];
+                const celebration = celebrations[Math.floor(Math.random() * celebrations.length)];
+
                 const autoMessage = addChatMessage(
-                    `✅ Great! I see you added the blocks correctly! ${validation.message}\n\nReady for the next step?`,
+                    `<div class="celebration-message">${celebration}</div>
+                    ${validation.message}<br><br>Ready for the next step? 😊`,
                     'assistant',
                     true
                 );
