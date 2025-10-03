@@ -283,4 +283,12 @@ except:
         await this.write('\x04');
         await this.sleep(500);
     }
+
+    // Send data directly to ESP32 (for user input)
+    async sendData(data) {
+        if (!this.writer) {
+            throw new Error('Not connected to ESP32');
+        }
+        await this.write(data);
+    }
 }

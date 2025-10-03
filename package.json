@@ -20,7 +20,8 @@
   "dependencies": {
     "blockly": "^11.0.0",
     "esptool-js": "^0.4.0",
-    "highlight.js": "^11.11.1"
+    "highlight.js": "^11.11.1",
+    "three": "^0.180.0"
   },
   "devDependencies": {
     "vite": "^5.0.0"

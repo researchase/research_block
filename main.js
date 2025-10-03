@@ -6,9 +6,13 @@ import './generators/custom_python_generator.js';
 import { arduinoGenerator } from './generators/arduino_generator.js';
 import { ESP32Serial } from './serial.js';
 import { MicroPythonFlasher } from './flasher.js';
+import { AIBuddy } from './ai-buddy.js';
 import hljs from 'highlight.js/lib/core';
 import python from 'highlight.js/lib/languages/python';
 import cpp from 'highlight.js/lib/languages/cpp';
+import * as THREE from 'three';
+import { FBXLoader } from 'three/examples/jsm/loaders/FBXLoader.js';
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 
 // Register languages for syntax highlighting
 hljs.registerLanguage('python', python);
@@ -18,7 +22,16 @@ let workspace;
 let currentLanguage = 'python';
 let esp32Serial = new ESP32Serial();
 let flasher = new MicroPythonFlasher();
+let aiBuddy = new AIBuddy();
 let isConnected = false;
+
+// Three.js variables
+let scene, camera, renderer, controls;
+let currentModel = null;
+let mixer = null;
+let clock = new THREE.Clock();
+let animations = [];
+let isAnimationPlaying = false;
 
 // Initialize Blockly workspace
 function initBlockly() {
@@ -87,6 +100,8 @@ function updateButtonStates(connected) {
     document.getElementById('files-btn').disabled = !connected || currentLanguage !== 'python';
     document.getElementById('interrupt-btn').disabled = !connected;
     document.getElementById('reset-btn').disabled = !connected;
+    document.getElementById('serial-input').disabled = !connected;
+    document.getElementById('send-serial').disabled = !connected;
     document.getElementById('connect-btn').textContent = connected ? 'Disconnect' : 'Connect ESP32';
 }
 
@@ -250,6 +265,29 @@ document.getElementById('copy-btn').addEventListener('click', () => {
 
 document.getElementById('clear-console').addEventListener('click', () => {
     document.getElementById('console-output').textContent = '';
+});
+
+// Serial input - send data to ESP32
+document.getElementById('send-serial').addEventListener('click', async () => {
+    const input = document.getElementById('serial-input');
+    const data = input.value;
+
+    if (!data) return;
+
+    try {
+        await esp32Serial.sendData(data + '\n');
+        logToConsole(`> ${data}`, 'info');
+        input.value = '';
+    } catch (error) {
+        logToConsole(`Send error: ${error.message}`, 'error');
+    }
+});
+
+// Allow Enter key to send
+document.getElementById('serial-input').addEventListener('keypress', (e) => {
+    if (e.key === 'Enter') {
+        document.getElementById('send-serial').click();
+    }
 });
 
 // Set up serial data listener
@@ -454,7 +492,7 @@ document.addEventListener('mouseup', () => {
 });
 
 // AI Assistant - Find and show blocks
-function findAndShowBlock(query) {
+function findAndShowBlock(query, silent = false) {
     const blockMap = {
         'program start': { category: null, blockType: 'program_start', description: 'Program Start' },
         'start': { category: null, blockType: 'program_start', description: 'Program Start' },
@@ -514,9 +552,9 @@ function findAndShowBlock(query) {
                 newBlock.initSvg();
                 newBlock.render();
                 newBlock.moveBy(50, 50);
-                logToConsole(`Added "${match.description}" block to workspace`, 'success');
+                if (!silent) logToConsole(`Added "${match.description}" block to workspace`, 'success');
             } else {
-                logToConsole(`"${match.description}" is at the top of the toolbox`, 'success');
+                if (!silent) logToConsole(`"${match.description}" is at the top of the toolbox`, 'success');
             }
             return true;
         }
@@ -536,35 +574,379 @@ function findAndShowBlock(query) {
                     newBlock.render();
                     newBlock.moveBy(100, 100);
 
-                    logToConsole(`Added "${match.description}" to workspace from ${match.category}`, 'success');
+                    if (!silent) logToConsole(`Added "${match.description}" to workspace from ${match.category}`, 'success');
                 } else {
-                    logToConsole(`Found "${match.description}" in ${match.category} category`, 'success');
+                    if (!silent) logToConsole(`Found "${match.description}" in ${match.category} category`, 'success');
                 }
                 return true;
             }
         }
     }
 
-    logToConsole(`Couldn't find a block matching "${query}". Try: program start, forever, delay, led, wifi, button`, 'error');
+    if (!silent) logToConsole(`Couldn't find a block matching "${query}". Try: program start, forever, delay, led, wifi, button`, 'error');
     return false;
 }
 
-// AI Assistant event listeners
-document.getElementById('ai-submit').addEventListener('click', () => {
-    const input = document.getElementById('ai-input');
-    const query = input.value.trim();
+// ============ AI Buddy Chat Functions ============
 
-    if (query) {
-        logToConsole(`AI Query: ${query}`, 'info');
-        findAndShowBlock(query);
-        input.value = '';
+// Add message to chat UI
+function addChatMessage(content, role = 'user') {
+    const messagesContainer = document.getElementById('ai-chat-messages');
+    const messageDiv = document.createElement('div');
+    messageDiv.className = `chat-message ${role}`;
+
+    const contentDiv = document.createElement('div');
+    contentDiv.className = 'chat-message-content';
+    contentDiv.textContent = content;
+
+    const timeDiv = document.createElement('div');
+    timeDiv.className = 'chat-message-time';
+    timeDiv.textContent = new Date().toLocaleTimeString();
+
+    messageDiv.appendChild(contentDiv);
+    messageDiv.appendChild(timeDiv);
+    messagesContainer.appendChild(messageDiv);
+    messagesContainer.scrollTop = messagesContainer.scrollHeight;
+}
+
+// Show typing indicator
+function showTypingIndicator() {
+    const messagesContainer = document.getElementById('ai-chat-messages');
+    const typingDiv = document.createElement('div');
+    typingDiv.className = 'chat-message assistant';
+    typingDiv.id = 'typing-indicator';
+
+    const typingContent = document.createElement('div');
+    typingContent.className = 'chat-typing';
+    typingContent.innerHTML = '<span></span><span></span><span></span>';
+
+    typingDiv.appendChild(typingContent);
+    messagesContainer.appendChild(typingDiv);
+    messagesContainer.scrollTop = messagesContainer.scrollHeight;
+}
+
+// Remove typing indicator
+function removeTypingIndicator() {
+    const typingIndicator = document.getElementById('typing-indicator');
+    if (typingIndicator) {
+        typingIndicator.remove();
+    }
+}
+
+// Update API key status indicator
+function updateApiKeyStatus() {
+    const indicator = document.getElementById('api-key-indicator');
+    const hasKey = aiBuddy.hasApiKey();
+    indicator.classList.toggle('active', hasKey);
+    indicator.title = hasKey ? 'API Key configured' : 'API Key not configured';
+}
+
+// Send chat message
+async function sendChatMessage() {
+    const input = document.getElementById('ai-chat-input');
+    const sendBtn = document.getElementById('ai-chat-send');
+    const message = input.value.trim();
+
+    if (!message) return;
+
+    if (!aiBuddy.hasApiKey()) {
+        addChatMessage('Please configure your Anthropic API key first.', 'assistant');
+        document.getElementById('api-key-modal').classList.add('show');
+        return;
+    }
+
+    // Add user message to chat
+    addChatMessage(message, 'user');
+    input.value = '';
+    input.style.height = 'auto';
+
+    // Disable input while processing
+    input.disabled = true;
+    sendBtn.disabled = true;
+
+    // Show typing indicator
+    showTypingIndicator();
+
+    try {
+        const response = await aiBuddy.sendMessage(message, workspace);
+        removeTypingIndicator();
+        addChatMessage(response, 'assistant');
+
+        // Check if response mentions blocks and try to show them
+        extractAndShowBlocks(response);
+    } catch (error) {
+        removeTypingIndicator();
+        addChatMessage(`Error: ${error.message}. Please check your API key.`, 'assistant');
+        console.error('AI Buddy error:', error);
+    } finally {
+        input.disabled = false;
+        sendBtn.disabled = false;
+        input.focus();
+    }
+}
+
+// Extract block names from AI response and show them
+function extractAndShowBlocks(response) {
+    const blockKeywords = [
+        'program start', 'forever', 'delay', 'digital write', 'analog read',
+        'led', 'servo', 'button', 'dht', 'ultrasonic', 'wifi', 'print'
+    ];
+
+    for (const keyword of blockKeywords) {
+        if (response.toLowerCase().includes(keyword)) {
+            // Silently try to open the category (don't log to console)
+            findAndShowBlock(keyword, true);
+        }
+    }
+}
+
+// AI Buddy event listeners
+document.getElementById('ai-chat-send').addEventListener('click', sendChatMessage);
+
+document.getElementById('ai-chat-input').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        sendChatMessage();
     }
 });
 
-// Allow Enter key to submit
-document.getElementById('ai-input').addEventListener('keypress', (e) => {
-    if (e.key === 'Enter') {
-        document.getElementById('ai-submit').click();
+// Auto-resize textarea
+document.getElementById('ai-chat-input').addEventListener('input', (e) => {
+    e.target.style.height = 'auto';
+    e.target.style.height = Math.min(e.target.scrollHeight, 120) + 'px';
+});
+
+// API Key modal handlers
+document.getElementById('configure-api-btn').addEventListener('click', () => {
+    document.getElementById('api-key-modal').classList.add('show');
+});
+
+document.getElementById('close-api-modal').addEventListener('click', () => {
+    document.getElementById('api-key-modal').classList.remove('show');
+});
+
+document.getElementById('save-api-key-btn').addEventListener('click', () => {
+    const input = document.getElementById('api-key-input');
+    const key = input.value.trim();
+
+    try {
+        aiBuddy.saveApiKey(key);
+        updateApiKeyStatus();
+        alert('API key saved successfully!');
+        document.getElementById('api-key-modal').classList.remove('show');
+        input.value = '';
+    } catch (error) {
+        alert(error.message);
+    }
+});
+
+document.getElementById('remove-api-key-btn').addEventListener('click', () => {
+    if (confirm('Are you sure you want to remove the stored API key?')) {
+        aiBuddy.removeApiKey();
+        updateApiKeyStatus();
+        alert('API key removed.');
+        document.getElementById('api-key-modal').classList.remove('show');
+    }
+});
+
+// Initialize Three.js scene
+function initThreeJS() {
+    const container = document.getElementById('three-container');
+
+    // Scene
+    scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x1e1e1e);
+
+    // Camera
+    camera = new THREE.PerspectiveCamera(75, container.clientWidth / container.clientHeight, 0.1, 1000);
+    camera.position.set(0, 5, 10);
+
+    // Renderer
+    renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(container.clientWidth, container.clientHeight);
+    container.appendChild(renderer.domElement);
+
+    // Controls
+    controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.05;
+
+    // Lights
+    const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+    scene.add(ambientLight);
+
+    const directionalLight = new THREE.DirectionalLight(0xffffff, 0.8);
+    directionalLight.position.set(5, 10, 5);
+    scene.add(directionalLight);
+
+    // Grid
+    const gridHelper = new THREE.GridHelper(20, 20, 0x444444, 0x222222);
+    scene.add(gridHelper);
+
+    // Animation loop
+    function animate() {
+        requestAnimationFrame(animate);
+
+        // Update animation mixer
+        if (mixer && isAnimationPlaying) {
+            const delta = clock.getDelta();
+            mixer.update(delta);
+        }
+
+        controls.update();
+        renderer.render(scene, camera);
+    }
+    animate();
+
+    // Handle window resize
+    window.addEventListener('resize', () => {
+        if (document.getElementById('layout-tab').classList.contains('active')) {
+            camera.aspect = container.clientWidth / container.clientHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(container.clientWidth, container.clientHeight);
+        }
+    });
+}
+
+// Load FBX file
+function loadFBXFile(file) {
+    const reader = new FileReader();
+
+    reader.onload = function(e) {
+        const loader = new FBXLoader();
+
+        try {
+            const object = loader.parse(e.target.result);
+
+            // Remove previous model and mixer
+            if (currentModel) {
+                scene.remove(currentModel);
+            }
+            if (mixer) {
+                mixer.stopAllAction();
+                mixer = null;
+            }
+
+            // Add new model
+            currentModel = object;
+            scene.add(object);
+
+            // Center and scale the model
+            const box = new THREE.Box3().setFromObject(object);
+            const center = box.getCenter(new THREE.Vector3());
+            const size = box.getSize(new THREE.Vector3());
+
+            const maxDim = Math.max(size.x, size.y, size.z);
+            const scale = 5 / maxDim;
+            object.scale.multiplyScalar(scale);
+
+            object.position.sub(center.multiplyScalar(scale));
+
+            // Check for animations
+            animations = object.animations || [];
+            const animationControls = document.getElementById('animation-controls');
+
+            if (animations.length > 0) {
+                // Setup animation mixer
+                mixer = new THREE.AnimationMixer(object);
+
+                // Play all animations
+                animations.forEach(clip => {
+                    const action = mixer.clipAction(clip);
+                    action.play();
+                });
+
+                // Show animation controls
+                animationControls.style.display = 'flex';
+                document.getElementById('animation-info').textContent =
+                    `${animations.length} animation${animations.length > 1 ? 's' : ''} found`;
+
+                isAnimationPlaying = true;
+                document.getElementById('play-animation').style.display = 'none';
+                document.getElementById('pause-animation').style.display = 'inline-block';
+
+                logToConsole(`FBX model loaded with ${animations.length} animation(s)!`, 'success');
+            } else {
+                // Hide animation controls if no animations
+                animationControls.style.display = 'none';
+                logToConsole('FBX model loaded successfully (no animations)', 'success');
+            }
+        } catch (error) {
+            logToConsole('Error loading FBX: ' + error.message, 'error');
+        }
+    };
+
+    reader.readAsArrayBuffer(file);
+}
+
+// Tab switching
+document.querySelectorAll('.tab-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+        const tabName = btn.dataset.tab;
+
+        // Update buttons
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+
+        // Update content
+        document.querySelectorAll('.tab-content').forEach(content => content.classList.remove('active'));
+        document.getElementById(`${tabName}-tab`).classList.add('active');
+
+        // Initialize Three.js when switching to layout tab
+        if (tabName === 'layout' && !renderer) {
+            initThreeJS();
+        }
+
+        // Resize renderer when switching to layout tab
+        if (tabName === 'layout' && renderer) {
+            const container = document.getElementById('three-container');
+            camera.aspect = container.clientWidth / container.clientHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(container.clientWidth, container.clientHeight);
+        }
+    });
+});
+
+// FBX file loading
+document.getElementById('load-fbx-btn').addEventListener('click', () => {
+    document.getElementById('fbx-file').click();
+});
+
+document.getElementById('fbx-file').addEventListener('change', (e) => {
+    const file = e.target.files[0];
+    if (file) {
+        document.getElementById('fbx-filename').textContent = file.name;
+        loadFBXFile(file);
+    }
+});
+
+// Animation controls
+document.getElementById('play-animation').addEventListener('click', () => {
+    if (mixer) {
+        isAnimationPlaying = true;
+        mixer.timeScale = 1;
+        document.getElementById('play-animation').style.display = 'none';
+        document.getElementById('pause-animation').style.display = 'inline-block';
+    }
+});
+
+document.getElementById('pause-animation').addEventListener('click', () => {
+    isAnimationPlaying = false;
+    document.getElementById('play-animation').style.display = 'inline-block';
+    document.getElementById('pause-animation').style.display = 'none';
+});
+
+document.getElementById('reset-animation').addEventListener('click', () => {
+    if (mixer) {
+        mixer.stopAllAction();
+        animations.forEach(clip => {
+            const action = mixer.clipAction(clip);
+            action.reset();
+            action.play();
+        });
+        isAnimationPlaying = true;
+        document.getElementById('play-animation').style.display = 'none';
+        document.getElementById('pause-animation').style.display = 'inline-block';
     }
 });
 
@@ -572,4 +954,24 @@ document.getElementById('ai-input').addEventListener('keypress', (e) => {
 window.addEventListener('load', () => {
     initBlockly();
     updateButtonStates(false);
+    updateApiKeyStatus();
+
+    // Show welcome message in AI Buddy
+    const messagesContainer = document.getElementById('ai-chat-messages');
+    if (messagesContainer && messagesContainer.children.length === 0) {
+        const welcomeDiv = document.createElement('div');
+        welcomeDiv.className = 'chat-message assistant';
+        welcomeDiv.innerHTML = `
+            <div class="chat-message-content">
+                👋 Hi! I'm AI Buddy, your programming assistant. I can help you:
+                <br>• Find the right blocks for your project
+                <br>• Explain how ESP32 and blocks work
+                <br>• Suggest solutions to build things
+                <br>• Answer questions about MicroPython and Arduino
+                <br><br>
+                ${aiBuddy.hasApiKey() ? 'Ask me anything!' : 'Click "Configure API Key" to get started!'}
+            </div>
+        `;
+        messagesContainer.appendChild(welcomeDiv);
+    }
 });

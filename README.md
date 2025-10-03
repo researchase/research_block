@@ -5,10 +5,12 @@ A visual programming environment for ESP32 microcontrollers using Blockly. Drag 
 ## Features
 
 - **Visual Programming**: Drag-and-drop Blockly interface
+- **AI Buddy Assistant**: Anthropic Claude-powered chat assistant to help find blocks and answer questions
 - **Dual Language Support**: Generate MicroPython or Arduino C++ code
 - **Direct Upload**: Upload code to ESP32 via Web Serial API
 - **Real-time Preview**: See generated code as you build
 - **Serial Monitor**: Monitor ESP32 output in real-time
+- **3D Electronics Layout**: View and animate wiring diagrams with Three.js
 - **Custom ESP32 Blocks**: GPIO control, timing, serial communication, and more
 
 ## Prerequisites
@@ -16,6 +18,7 @@ A visual programming environment for ESP32 microcontrollers using Blockly. Drag 
 - **Browser**: Chrome or Edge (Web Serial API support required)
 - **ESP32**: Any ESP32 board with USB connection
 - **MicroPython**: Flash MicroPython firmware to your ESP32 first (for Python mode)
+- **Anthropic API Key** (optional): For AI Buddy assistant features
 
 ## Installation
 
@@ -31,6 +34,37 @@ A visual programming environment for ESP32 microcontrollers using Blockly. Drag 
    ```
 
 4. Open your browser to the URL shown (typically `http://localhost:5173`)
+
+## Setting Up AI Buddy (Optional)
+
+AI Buddy is an intelligent assistant powered by Anthropic's Claude that can help you find blocks, explain concepts, and answer programming questions.
+
+### Getting an API Key
+
+1. Visit [Anthropic Console](https://console.anthropic.com/)
+2. Sign up or log in to your account
+3. Navigate to API Keys section
+4. Create a new API key
+
+### Configuring AI Buddy
+
+1. Open the application in your browser
+2. Click on the "AI Buddy" tab
+3. Click "Configure API Key" button
+4. Enter your Anthropic API key (starts with `sk-ant-`)
+5. Click "Save"
+
+Your API key is stored securely in your browser's local storage and never sent anywhere except directly to Anthropic's API.
+
+### Using AI Buddy
+
+Once configured, you can:
+- Ask questions like "How do I blink an LED?"
+- Request blocks: "Show me the forever loop block"
+- Get help with concepts: "What is PWM?"
+- Debug issues: "Why isn't my button working?"
+
+AI Buddy automatically opens relevant block categories when discussing specific blocks.
 
 ## Flashing MicroPython to ESP32
 

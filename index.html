@@ -3,14 +3,14 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ESP32 Blockly Programmer</title>
+    <title>ResearchAce Visual Programmer</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
     <div class="container">
         <header>
-            <h1>ESP32 Visual Programmer</h1>
+            <h1>ResearchAce Visual Programmer</h1>
             <div class="header-controls">
                 <select id="language-select">
                     <option value="python">MicroPython</option>
@@ -24,11 +24,6 @@
             </div>
         </header>
 
-        <div class="ai-assistant">
-            <input type="text" id="ai-input" placeholder="Ask AI: 'where is forever loop' or 'add delay block'" />
-            <button id="ai-submit" class="btn">Ask AI</button>
-        </div>
-
         <div class="main-content">
             <div class="workspace-panel">
                 <h3>Blocks</h3>
@@ -39,10 +34,46 @@
 
             <div class="code-panel">
                 <div class="panel-header">
-                    <h3>Generated Code</h3>
+                    <div class="tabs">
+                        <button class="tab-btn active" data-tab="code">Generated Code</button>
+                        <button class="tab-btn" data-tab="layout">Electronics Layout</button>
+                        <button class="tab-btn" data-tab="ai">AI Buddy</button>
+                    </div>
                     <button id="copy-btn" class="btn-small">Copy</button>
                 </div>
-                <pre><code id="code-output" class="language-python"></code></pre>
+                <div id="code-tab" class="tab-content active">
+                    <pre><code id="code-output" class="language-python"></code></pre>
+                </div>
+                <div id="ai-tab" class="tab-content">
+                    <div class="ai-chat-container">
+                        <div class="ai-chat-header">
+                            <h3>🤖 AI Buddy</h3>
+                            <div class="api-key-status">
+                                <span id="api-key-indicator" class="status-indicator"></span>
+                                <button id="configure-api-btn" class="btn-small">Configure API Key</button>
+                            </div>
+                        </div>
+                        <div id="ai-chat-messages"></div>
+                        <div class="ai-chat-input-container">
+                            <textarea id="ai-chat-input" placeholder="Ask me about blocks, programming concepts, or how to build something..." rows="2"></textarea>
+                            <button id="ai-chat-send" class="btn">Send</button>
+                        </div>
+                    </div>
+                </div>
+                <div id="layout-tab" class="tab-content">
+                    <div class="layout-controls">
+                        <input type="file" id="fbx-file" accept=".fbx" style="display: none;">
+                        <button id="load-fbx-btn" class="btn-small">Load FBX File</button>
+                        <span id="fbx-filename" style="margin-left: 10px; color: #888;"></span>
+                        <div id="animation-controls" style="display: none; margin-left: auto; display: flex; gap: 8px; align-items: center;">
+                            <button id="play-animation" class="btn-small">▶ Play</button>
+                            <button id="pause-animation" class="btn-small" style="display: none;">⏸ Pause</button>
+                            <button id="reset-animation" class="btn-small">↺ Reset</button>
+                            <span id="animation-info" style="color: #888; font-size: 12px;"></span>
+                        </div>
+                    </div>
+                    <div id="three-container"></div>
+                </div>
             </div>
         </div>
 
@@ -61,6 +92,10 @@
                 </div>
             </div>
             <pre id="console-output"></pre>
+            <div class="serial-input-container">
+                <input type="text" id="serial-input" placeholder="Type to send data to ESP32..." disabled>
+                <button id="send-serial" class="btn-small" disabled>Send</button>
+            </div>
         </div>
     </div>
 
@@ -99,6 +134,25 @@
                 <div id="flash-progress">
                     <p>Progress will appear here...</p>
                 </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- API Key Configuration Modal -->
+    <div id="api-key-modal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>Configure Anthropic API Key</h2>
+                <button id="close-api-modal" class="btn-small">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p style="margin-bottom: 15px;">Enter your Anthropic API key to enable AI Buddy. Your key will be stored securely in your browser's local storage.</p>
+                <div style="display: flex; gap: 10px; margin-bottom: 15px;">
+                    <input type="password" id="api-key-input" placeholder="sk-ant-..." style="flex: 1; padding: 8px 12px; border: 1px solid #ddd; border-radius: 4px; font-size: 14px;">
+                    <button id="save-api-key-btn" class="btn">Save</button>
+                </div>
+                <p style="font-size: 12px; color: #666;">Don't have an API key? <a href="https://console.anthropic.com/" target="_blank" style="color: #3498db;">Get one from Anthropic</a></p>
+                <button id="remove-api-key-btn" class="btn" style="background: #e74c3c; margin-top: 10px;">Remove Stored Key</button>
             </div>
         </div>
     </div>
