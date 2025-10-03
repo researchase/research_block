@@ -150,6 +150,144 @@ header h1 {
     text-align: left;
 }
 
+/* Tutorial step UI */
+.tutorial-steps {
+    margin-top: 10px;
+    padding: 10px;
+    background: rgba(52, 152, 219, 0.1);
+    border-radius: 8px;
+    border-left: 3px solid #3498db;
+}
+
+.tutorial-step {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px;
+    margin: 5px 0;
+    border-radius: 4px;
+    transition: all 0.3s;
+}
+
+.tutorial-step.completed {
+    background: rgba(46, 204, 113, 0.1);
+    opacity: 0.7;
+}
+
+.tutorial-step.current {
+    background: rgba(52, 152, 219, 0.2);
+    font-weight: 600;
+}
+
+.tutorial-step.pending {
+    opacity: 0.5;
+}
+
+.step-number {
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    font-weight: bold;
+    flex-shrink: 0;
+}
+
+.tutorial-step.completed .step-number {
+    background: #2ecc71;
+    color: white;
+}
+
+.tutorial-step.current .step-number {
+    background: #3498db;
+    color: white;
+    animation: pulse-step 1.5s ease-in-out infinite;
+}
+
+.tutorial-step.pending .step-number {
+    background: #95a5a6;
+    color: white;
+}
+
+@keyframes pulse-step {
+    0%, 100% {
+        transform: scale(1);
+    }
+    50% {
+        transform: scale(1.1);
+    }
+}
+
+.step-content {
+    flex: 1;
+    font-size: 13px;
+}
+
+.step-action-btn {
+    padding: 6px 12px;
+    border: none;
+    border-radius: 4px;
+    background: #3498db;
+    color: white;
+    font-size: 12px;
+    cursor: pointer;
+    transition: all 0.3s;
+    white-space: nowrap;
+}
+
+.step-action-btn:hover {
+    background: #2980b9;
+    transform: translateY(-1px);
+}
+
+.step-action-btn:disabled {
+    background: #95a5a6;
+    cursor: not-allowed;
+    transform: none;
+}
+
+.step-action-btn.success {
+    background: #2ecc71;
+}
+
+.step-action-btn.success:hover {
+    background: #27ae60;
+}
+
+.tutorial-completion {
+    margin-top: 15px;
+    padding: 15px;
+    background: linear-gradient(135deg, #2ecc71 0%, #27ae60 100%);
+    border-radius: 8px;
+    color: white;
+    text-align: center;
+    font-weight: 600;
+    animation: celebrationPulse 1s ease-in-out 3;
+}
+
+@keyframes celebrationPulse {
+    0%, 100% {
+        transform: scale(1);
+    }
+    50% {
+        transform: scale(1.05);
+    }
+}
+
+.tutorial-action-buttons {
+    display: flex;
+    gap: 10px;
+    margin-top: 15px;
+    flex-wrap: wrap;
+}
+
+.tutorial-action-buttons button {
+    flex: 1;
+    min-width: 120px;
+}
+
 .chat-typing {
     display: flex;
     gap: 5px;

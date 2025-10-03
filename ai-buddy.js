@@ -233,12 +233,30 @@ export class AIBuddy {
             case 'get_workspace_state':
                 return this.tutorialSystem.getWorkspaceState();
 
-            case 'start_tutorial':
+            case 'start_interactive_tutorial':
+                // Import TUTORIALS from tutorial-system
+                const { TUTORIALS } = await import('./tutorial-system.js');
                 const tutorial = TUTORIALS[input.tutorial_id];
                 if (tutorial) {
-                    return this.tutorialSystem.startTutorial(tutorial);
+                    const result = this.tutorialSystem.startTutorial(tutorial);
+                    return {
+                        success: true,
+                        tutorial: tutorial,
+                        currentStep: 0,
+                        totalSteps: tutorial.steps.length,
+                        ...result
+                    };
                 }
                 return { success: false, message: 'Tutorial not found' };
+
+            case 'execute_step':
+                return this.tutorialSystem.executeCurrentStep();
+
+            case 'validate_step':
+                return this.tutorialSystem.validateCurrentStep();
+
+            case 'next_step':
+                return this.tutorialSystem.nextStep();
 
             case 'clear_highlights':
                 this.tutorialSystem.clearHighlights();
@@ -319,6 +337,48 @@ export class AIBuddy {
                     properties: {},
                     required: []
                 }
+            },
+            {
+                name: 'start_interactive_tutorial',
+                description: 'Start an interactive step-by-step tutorial. Use this when user asks how to build something like "blink LED". This returns the tutorial structure so you can present it with step buttons.',
+                input_schema: {
+                    type: 'object',
+                    properties: {
+                        tutorial_id: {
+                            type: 'string',
+                            enum: ['blink_led'],
+                            description: 'The tutorial to start'
+                        }
+                    },
+                    required: ['tutorial_id']
+                }
+            },
+            {
+                name: 'execute_step',
+                description: 'Execute the current tutorial step (show blocks, load animation, etc.). Call this when user clicks a step button.',
+                input_schema: {
+                    type: 'object',
+                    properties: {},
+                    required: []
+                }
+            },
+            {
+                name: 'validate_step',
+                description: 'Check if the user completed the current step correctly by validating their blocks.',
+                input_schema: {
+                    type: 'object',
+                    properties: {},
+                    required: []
+                }
+            },
+            {
+                name: 'next_step',
+                description: 'Move to the next tutorial step after current one is validated.',
+                input_schema: {
+                    type: 'object',
+                    properties: {},
+                    required: []
+                }
             }
         ];
     }
@@ -379,6 +439,25 @@ You: Great question! Let's build this together step by step:
 
 User: "How do I connect an LED to ESP32?"
 You: *calls load_electronics_tutorial with led_basic* I've loaded a tutorial showing you exactly how to connect the LED! Look at the Electronics Layout tab - it shows which pin to use!
+
+INTERACTIVE TUTORIALS:
+When a user asks how to build something (like "blink LED"), use start_interactive_tutorial tool!
+This will give you the tutorial structure. Then present it like this:
+
+"Great! Let me guide you step-by-step to blink an LED! 🎉
+Here's what we'll do:
+1. Add Program Start block
+2. Set pin 2 to OUTPUT
+3. Add forever loop
+... (etc)
+
+Ready? Click 'Start Step 1' to begin!"
+
+Then for each step:
+- When they click the step button → call execute_step to show them the block
+- They drag the block → call validate_step to check if they did it right
+- If correct → celebrate and call next_step to move forward!
+- If not correct → encourage them and give hints
 
 Always be proactive with your tools. Show, don't just tell!`;
 

@@ -702,6 +702,113 @@ function extractAndShowBlocks(response) {
     }
 }
 
+// Create interactive tutorial step UI
+function createTutorialStepsUI(tutorial, currentStep = 0) {
+    const container = document.createElement('div');
+    container.className = 'tutorial-steps';
+    container.id = 'active-tutorial';
+
+    tutorial.steps.forEach((step, index) => {
+        const stepDiv = document.createElement('div');
+        stepDiv.className = 'tutorial-step';
+        stepDiv.dataset.stepIndex = index;
+
+        if (index < currentStep) {
+            stepDiv.classList.add('completed');
+        } else if (index === currentStep) {
+            stepDiv.classList.add('current');
+        } else {
+            stepDiv.classList.add('pending');
+        }
+
+        const stepNumber = document.createElement('div');
+        stepNumber.className = 'step-number';
+        stepNumber.textContent = index < currentStep ? '✓' : (index + 1);
+
+        const stepContent = document.createElement('div');
+        stepContent.className = 'step-content';
+        stepContent.textContent = step.instruction;
+
+        const stepButton = document.createElement('button');
+        stepButton.className = 'step-action-btn';
+        stepButton.dataset.stepIndex = index;
+
+        if (index < currentStep) {
+            stepButton.textContent = 'Done ✓';
+            stepButton.classList.add('success');
+            stepButton.disabled = true;
+        } else if (index === currentStep) {
+            stepButton.textContent = 'Start';
+            stepButton.onclick = () => handleTutorialStepClick(index, 'start');
+        } else {
+            stepButton.textContent = 'Waiting...';
+            stepButton.disabled = true;
+        }
+
+        stepDiv.appendChild(stepNumber);
+        stepDiv.appendChild(stepContent);
+        stepDiv.appendChild(stepButton);
+        container.appendChild(stepDiv);
+    });
+
+    return container;
+}
+
+// Handle tutorial step button clicks
+async function handleTutorialStepClick(stepIndex, action) {
+    const button = document.querySelector(`[data-step-index="${stepIndex}"].step-action-btn`);
+
+    if (action === 'start') {
+        // Execute the step (show block, etc.)
+        button.textContent = 'Showing...';
+        button.disabled = true;
+
+        // Simulate AI calling execute_step
+        await sendChatMessage('execute this step');
+
+        setTimeout(() => {
+            button.textContent = 'Check My Work';
+            button.disabled = false;
+            button.onclick = () => handleTutorialStepClick(stepIndex, 'check');
+        }, 1000);
+
+    } else if (action === 'check') {
+        // Validate the step
+        button.textContent = 'Checking...';
+        button.disabled = true;
+
+        // Simulate AI calling validate_step
+        await sendChatMessage('check if I did this step correctly');
+    }
+}
+
+// Update tutorial step UI
+function updateTutorialStepUI(stepIndex, status) {
+    const stepDiv = document.querySelector(`.tutorial-step[data-step-index="${stepIndex}"]`);
+    const button = stepDiv.querySelector('.step-action-btn');
+    const stepNumber = stepDiv.querySelector('.step-number');
+
+    if (status === 'completed') {
+        stepDiv.classList.remove('current');
+        stepDiv.classList.add('completed');
+        stepNumber.textContent = '✓';
+        button.textContent = 'Done ✓';
+        button.classList.add('success');
+        button.disabled = true;
+
+        // Move to next step
+        const nextStepDiv = document.querySelector(`.tutorial-step[data-step-index="${stepIndex + 1}"]`);
+        if (nextStepDiv) {
+            nextStepDiv.classList.remove('pending');
+            nextStepDiv.classList.add('current');
+            const nextButton = nextStepDiv.querySelector('.step-action-btn');
+            nextButton.textContent = 'Start';
+            nextButton.disabled = false;
+            nextButton.onclick = () => handleTutorialStepClick(stepIndex + 1, 'start');
+        }
+    }
+}
+
 // AI Buddy event listeners
 document.getElementById('ai-chat-send').addEventListener('click', sendChatMessage);
 

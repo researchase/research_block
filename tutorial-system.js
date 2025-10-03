@@ -9,6 +9,22 @@ export class TutorialSystem {
         this.currentTutorial = null;
         this.currentStep = 0;
         this.highlightedElements = [];
+        this.onStepComplete = null; // Callback for when a step is completed
+        this.onTutorialComplete = null; // Callback for when tutorial finishes
+    }
+
+    /**
+     * Set callback for step completion
+     */
+    setStepCompleteCallback(callback) {
+        this.onStepComplete = callback;
+    }
+
+    /**
+     * Set callback for tutorial completion
+     */
+    setTutorialCompleteCallback(callback) {
+        this.onTutorialComplete = callback;
     }
 
     /**
@@ -209,6 +225,73 @@ export class TutorialSystem {
     }
 
     /**
+     * Execute current step's action (highlight block, etc.)
+     */
+    executeCurrentStep() {
+        if (!this.currentTutorial || this.currentStep >= this.currentTutorial.steps.length) {
+            return { success: false, message: 'No active step' };
+        }
+
+        const step = this.currentTutorial.steps[this.currentStep];
+
+        // Perform step action
+        if (step.action === 'highlight_block') {
+            this.highlightBlockInToolbox(step.blockType, step.category);
+            return {
+                success: true,
+                message: `Showing you the ${step.blockType} block!`,
+                action: 'highlight_block'
+            };
+        } else if (step.action === 'load_electronics') {
+            this.loadElectronicsTutorial(step.tutorial);
+            return {
+                success: true,
+                message: 'Loading wiring tutorial...',
+                action: 'load_electronics'
+            };
+        }
+
+        return { success: true, message: 'Step executed' };
+    }
+
+    /**
+     * Validate current step's requirements
+     */
+    validateCurrentStep() {
+        if (!this.currentTutorial || this.currentStep >= this.currentTutorial.steps.length) {
+            return { success: false, message: 'No active step' };
+        }
+
+        const step = this.currentTutorial.steps[this.currentStep];
+
+        // If step has validation requirements
+        if (step.expectedBlocks) {
+            const validation = this.validateWorkspace(step.expectedBlocks);
+            return {
+                success: validation.hasAll,
+                validation: validation,
+                message: validation.hasAll
+                    ? '✅ Perfect! You got it right!'
+                    : `Not quite yet. ${validation.missing.length > 0 ? `Still need: ${validation.missing.join(', ')}` : 'Keep trying!'}`
+            };
+        }
+
+        // If step has specific block connection check
+        if (step.checkConnection) {
+            const connected = this.checkBlockConnection(step.checkConnection.parent, step.checkConnection.child);
+            return {
+                success: connected,
+                message: connected
+                    ? '✅ Great! The blocks are connected correctly!'
+                    : 'Make sure to connect the blocks together!'
+            };
+        }
+
+        // Default: step is valid (no specific validation needed)
+        return { success: true, message: 'Step completed!' };
+    }
+
+    /**
      * Move to next tutorial step
      */
     nextStep() {
@@ -216,14 +299,28 @@ export class TutorialSystem {
             return { success: false, message: 'No active tutorial' };
         }
 
+        // Clear highlights from previous step
+        this.clearHighlights();
+
         if (this.currentStep < this.currentTutorial.steps.length - 1) {
             this.currentStep++;
+
+            // Callback for UI update
+            if (this.onStepComplete) {
+                this.onStepComplete(this.currentStep);
+            }
+
             return this.getCurrentStepInstructions();
         } else {
+            // Tutorial completed!
+            if (this.onTutorialComplete) {
+                this.onTutorialComplete();
+            }
+
             return {
                 success: true,
                 completed: true,
-                message: 'Tutorial completed! Well done! 🎉'
+                message: '🎉 Tutorial completed! Well done! You\'re amazing!'
             };
         }
     }
@@ -277,56 +374,65 @@ export const TUTORIALS = {
         description: 'Learn to make an LED blink every second',
         steps: [
             {
-                instruction: 'First, let\'s connect the LED to your ESP32. Click the Electronics Layout tab.',
-                action: 'load_electronics',
-                tutorial: 'led_basic'
-            },
-            {
-                instruction: 'Now let\'s start coding! Drag a "Program Start" block to the workspace.',
+                instruction: 'Drag a "Program Start" block to the workspace.',
                 action: 'highlight_block',
                 blockType: 'program_start',
-                category: 'ESP32 GPIO'
+                category: 'ESP32 GPIO',
+                expectedBlocks: ['program_start'],
+                helpText: 'This block is the starting point for your program. It has two sections: Setup (runs once) and Loop (runs forever).'
             },
             {
                 instruction: 'Inside Setup, add "set pin 2 to OUTPUT" to configure the LED pin.',
                 action: 'highlight_block',
                 blockType: 'esp32_pin_mode',
-                category: 'ESP32 GPIO'
+                category: 'ESP32 GPIO',
+                expectedBlocks: ['program_start', 'esp32_pin_mode'],
+                helpText: 'This tells the ESP32 that pin 2 will send signals out (to turn the LED on/off).'
             },
             {
-                instruction: 'In Loop, add a "forever" loop so the LED keeps blinking.',
+                instruction: 'In Loop, add a "forever" loop so the code keeps repeating.',
                 action: 'highlight_block',
                 blockType: 'esp32_forever',
-                category: 'Loops'
+                category: 'Loops',
+                expectedBlocks: ['program_start', 'esp32_pin_mode', 'esp32_forever'],
+                helpText: 'The forever loop makes the code inside it repeat over and over, creating the blinking effect!'
             },
             {
-                instruction: 'Inside the forever loop, add "digital write pin 2 to HIGH" to turn LED on.',
+                instruction: 'Inside the forever loop, add "digital write pin 2 to HIGH" to turn the LED on.',
                 action: 'highlight_block',
                 blockType: 'esp32_digital_write',
-                category: 'ESP32 GPIO'
+                category: 'ESP32 GPIO',
+                expectedBlocks: ['program_start', 'esp32_pin_mode', 'esp32_forever', 'esp32_digital_write'],
+                helpText: 'HIGH means "turn on" - this sends power to the LED!'
             },
             {
-                instruction: 'Add "delay 1000 ms" to wait 1 second.',
+                instruction: 'Add "delay 1000 ms" to wait 1 second while the LED is on.',
                 action: 'highlight_block',
                 blockType: 'esp32_delay',
-                category: 'Timing'
+                category: 'Timing',
+                expectedBlocks: ['program_start', 'esp32_pin_mode', 'esp32_forever', 'esp32_digital_write', 'esp32_delay'],
+                helpText: '1000 milliseconds = 1 second. This makes the LED stay on for 1 second.'
             },
             {
-                instruction: 'Add "digital write pin 2 to LOW" to turn LED off.',
+                instruction: 'Add another "digital write pin 2 to LOW" to turn the LED off.',
                 action: 'highlight_block',
                 blockType: 'esp32_digital_write',
-                category: 'ESP32 GPIO'
+                category: 'ESP32 GPIO',
+                helpText: 'LOW means "turn off" - this stops power to the LED.'
             },
             {
-                instruction: 'Add another "delay 1000 ms" to wait before repeating.',
+                instruction: 'Add another "delay 1000 ms" to wait 1 second before it blinks again.',
                 action: 'highlight_block',
                 blockType: 'esp32_delay',
-                category: 'Timing'
+                category: 'Timing',
+                expectedBlocks: ['program_start', 'esp32_pin_mode', 'esp32_forever', 'esp32_digital_write', 'esp32_delay'],
+                helpText: 'This makes the LED stay off for 1 second before the loop repeats!'
             },
             {
-                instruction: 'Perfect! Now click "Run Now" to upload your code to the ESP32!',
-                action: 'validate',
-                expectedBlocks: ['program_start', 'esp32_pin_mode', 'esp32_forever', 'esp32_digital_write', 'esp32_delay']
+                instruction: 'Want to see how to connect the LED to your ESP32?',
+                action: 'ask_electronics',
+                tutorial: 'led_basic',
+                helpText: 'Click "Show Wiring" to see an animation of how to connect your LED!'
             }
         ]
     }
