@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ResearchAce Visual Programmer</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github.min.css">
+  <script type="module" crossorigin src="/research_block/assets/index-C7mW_MYj.js"></script>
+  <link rel="stylesheet" crossorigin href="/research_block/assets/index-BYhyiXIr.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>ResearchAce Visual Programmer</h1>
+            <div class="header-controls">
+                <select id="language-select">
+                    <option value="python">MicroPython</option>
+                    <option value="arduino">Arduino C++</option>
+                </select>
+                <button id="save-blocks-btn" class="btn-small">💾 Save</button>
+                <button id="load-blocks-btn" class="btn-small">📁 Load</button>
+                <button id="flash-btn" class="btn-small">Flash MicroPython</button>
+                <button id="connect-btn" class="btn-small">Connect ESP32</button>
+                <button id="upload-btn" class="btn-small" disabled>Run Now</button>
+                <button id="save-btn" class="btn-small" disabled>Save to main.py</button>
+                <button id="files-btn" class="btn-small" disabled>Files</button>
+            </div>
+        </header>
+
+        <div class="main-content">
+            <div class="workspace-panel">
+                <h3>Blocks</h3>
+                <div id="blocklyDiv"></div>
+            </div>
+
+            <div class="resize-handle"></div>
+
+            <div class="code-panel">
+                <div class="panel-header">
+                    <div class="tabs">
+                        <button class="tab-btn active" data-tab="code">Generated Code</button>
+                        <button class="tab-btn" data-tab="layout">Electronics Layout</button>
+                        <button class="tab-btn" data-tab="ai">AI Buddy</button>
+                    </div>
+                    <button id="copy-btn" class="btn-small">Copy</button>
+                </div>
+                <div id="code-tab" class="tab-content active">
+                    <pre><code id="code-output" class="language-python"></code></pre>
+                </div>
+                <div id="ai-tab" class="tab-content">
+                    <div class="ai-chat-container">
+                        <div class="ai-chat-header">
+                            <h3>🤖 AI Buddy</h3>
+                            <div class="api-key-status">
+                                <span id="api-key-indicator" class="status-indicator"></span>
+                                <button id="clear-chat-btn" class="btn-small">Clear Chat</button>
+                                <button id="configure-api-btn" class="btn-small">Configure API Key</button>
+                            </div>
+                        </div>
+                        <div id="ai-chat-messages"></div>
+                        <div class="ai-chat-input-container">
+                            <textarea id="ai-chat-input" placeholder="Ask me about blocks, programming concepts, or how to build something..." rows="2"></textarea>
+                            <button id="ai-chat-send" class="btn">Send</button>
+                        </div>
+                    </div>
+                </div>
+                <div id="layout-tab" class="tab-content">
+                    <div class="layout-controls">
+                        <input type="file" id="fbx-file" accept=".fbx" style="display: none;">
+                        <button id="load-fbx-btn" class="btn-small">Load FBX File</button>
+                        <span id="fbx-filename" style="margin-left: 10px; color: #888;"></span>
+                        <div id="animation-controls" style="display: none; margin-left: auto; display: flex; gap: 8px; align-items: center;">
+                            <button id="play-animation" class="btn-small">▶ Play</button>
+                            <button id="pause-animation" class="btn-small" style="display: none;">⏸ Pause</button>
+                            <button id="reset-animation" class="btn-small">↺ Reset</button>
+                            <span id="animation-info" style="color: #888; font-size: 12px;"></span>
+                        </div>
+                    </div>
+                    <div id="three-container"></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="console-panel">
+            <div class="panel-header">
+                <h3>Serial Monitor</h3>
+                <div class="console-controls">
+                    <label style="display: flex; align-items: center; gap: 5px; font-size: 12px;">
+                        <input type="checkbox" id="raw-output-toggle">
+                        Raw
+                    </label>
+                    <button id="toggle-console" class="btn-small">▼ Minimize</button>
+                    <button id="interrupt-btn" class="btn-small" disabled>Stop (Ctrl+C)</button>
+                    <button id="reset-btn" class="btn-small" disabled>Reset ESP32</button>
+                    <button id="clear-console" class="btn-small">Clear</button>
+                </div>
+            </div>
+            <pre id="console-output"></pre>
+            <div class="serial-input-container">
+                <input type="text" id="serial-input" placeholder="Type to send data to ESP32..." disabled>
+                <button id="send-serial" class="btn-small" disabled>Send</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Flash MicroPython Modal -->
+    <div id="flash-modal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>Flash MicroPython to ESP32</h2>
+                <button id="close-flash-modal" class="btn-small">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="flash-info">
+                    <p><strong>⚠️ Warning:</strong> This will erase all data on your ESP32!</p>
+                    <p>Choose flashing method:</p>
+                </div>
+                <div class="flash-method">
+                    <label>
+                        <input type="radio" name="flash-method" value="download" checked>
+                        Download firmware automatically
+                    </label>
+                    <label>
+                        <input type="radio" name="flash-method" value="upload">
+                        Use local firmware file
+                    </label>
+                </div>
+                <div class="flash-form">
+                    <select id="esp32-type">
+                        <option value="ESP32_GENERIC">ESP32 (Generic)</option>
+                        <option value="ESP32_GENERIC_S2">ESP32-S2</option>
+                        <option value="ESP32_GENERIC_S3">ESP32-S3</option>
+                        <option value="ESP32_GENERIC_C3">ESP32-C3</option>
+                    </select>
+                    <input type="file" id="firmware-file" accept=".bin" style="display: none;">
+                    <button id="start-flash-btn" class="btn">Start Flashing</button>
+                </div>
+                <div id="flash-progress">
+                    <p>Progress will appear here...</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- API Key Configuration Modal -->
+    <div id="api-key-modal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>Configure Anthropic API Key</h2>
+                <button id="close-api-modal" class="btn-small">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p style="margin-bottom: 15px;">Enter your Anthropic API key to enable AI Buddy. Your key will be stored securely in your browser's local storage.</p>
+                <div style="display: flex; gap: 10px; margin-bottom: 15px;">
+                    <input type="password" id="api-key-input" placeholder="sk-ant-..." style="flex: 1; padding: 8px 12px; border: 1px solid #ddd; border-radius: 4px; font-size: 14px;">
+                    <button id="save-api-key-btn" class="btn">Save</button>
+                </div>
+                <p style="font-size: 12px; color: #666;">Don't have an API key? <a href="https://console.anthropic.com/" target="_blank" style="color: #3498db;">Get one from Anthropic</a></p>
+                <button id="remove-api-key-btn" class="btn" style="background: #e74c3c; margin-top: 10px;">Remove Stored Key</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- File Manager Modal -->
+    <div id="file-modal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>ESP32 File Manager</h2>
+                <button id="close-modal" class="btn-small">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="file-actions">
+                    <button id="list-files-btn" class="btn">Refresh Files</button>
+                    <input type="text" id="read-filename" placeholder="Filename to read" value="main.py" />
+                    <button id="read-file-btn" class="btn">Read File</button>
+                    <input type="text" id="delete-filename" placeholder="Filename to delete" />
+                    <button id="delete-file-btn" class="btn">Delete</button>
+                </div>
+                <div id="file-list">
+                    <p>Click "Refresh Files" to see files on ESP32</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Blockly Toolbox -->
+    <xml id="toolbox" style="display: none">
+        <category name="ESP32 GPIO" colour="#5C81A6" expanded="true">
+            <block type="program_start"></block>
+            <block type="simple_program"></block>
+            <block type="esp32_pin_mode"></block>
+            <block type="esp32_digital_write"></block>
+            <block type="esp32_digital_read"></block>
+            <block type="esp32_analog_read"></block>
+            <block type="esp32_adc_setup"></block>
+            <block type="esp32_analog_write"></block>
+            <block type="esp32_pwm"></block>
+        </category>
+        <category name="Sensors" colour="#8B4789">
+            <block type="esp32_dht_read"></block>
+            <block type="esp32_ultrasonic"></block>
+            <block type="esp32_button_pressed"></block>
+        </category>
+        <category name="Actuators" colour="#A66B5C">
+            <block type="esp32_servo"></block>
+            <block type="esp32_blink_led"></block>
+        </category>
+        <category name="WiFi" colour="#147A8B">
+            <block type="esp32_wifi_connect">
+                <value name="SSID">
+                    <block type="text">
+                        <field name="TEXT">YourWiFiName</field>
+                    </block>
+                </value>
+                <value name="PASSWORD">
+                    <block type="text">
+                        <field name="TEXT">YourPassword</field>
+                    </block>
+                </value>
+            </block>
+            <block type="esp32_wifi_status"></block>
+        </category>
+        <category name="Timing" colour="#5CA65C">
+            <block type="esp32_delay"></block>
+            <block type="esp32_delay_microseconds"></block>
+        </category>
+        <category name="Serial" colour="#5CA699">
+            <block type="esp32_serial_begin"></block>
+            <block type="esp32_serial_print"></block>
+            <block type="esp32_serial_println"></block>
+        </category>
+        <category name="Logic" colour="#5C68A6">
+            <block type="controls_if"></block>
+            <block type="logic_compare"></block>
+            <block type="logic_operation"></block>
+            <block type="logic_boolean"></block>
+        </category>
+        <category name="Loops" colour="#5CA68D">
+            <block type="esp32_forever"></block>
+            <block type="esp32_wait_until"></block>
+            <block type="controls_repeat_ext"></block>
+            <block type="controls_whileUntil"></block>
+            <block type="controls_for"></block>
+        </category>
+        <category name="Math" colour="#5C68A6">
+            <block type="math_number"></block>
+            <block type="math_arithmetic"></block>
+        </category>
+        <category name="Text" colour="#5CA6A6">
+            <block type="text"></block>
+        </category>
+        <category name="Functions" colour="#9B59B6">
+            <block type="function_definition"></block>
+            <block type="function_call"></block>
+            <block type="function_call_statement"></block>
+        </category>
+        <category name="Utility" colour="#000000">
+            <block type="esp32_comment"></block>
+        </category>
+        <category name="Variables" colour="#A65C81">
+            <block type="variable_assign"></block>
+            <block type="variable_get"></block>
+        </category>
+    </xml>
+
+</body>
+</html>
