@@ -68,7 +68,12 @@ Python.forBlock['esp32_button_pressed'] = function(block) {
 
 // Forever Loop
 Python.forBlock['esp32_forever'] = function(block) {
-    const branch = Python.statementToCode(block, 'DO');
+    // Ensure proper indentation inside the loop
+    const savedIndent = Python.INDENT;
+    Python.INDENT = savedIndent + '  ';
+    const branch = Python.statementToCode(block, 'DO') || Python.INDENT + 'pass\n';
+    Python.INDENT = savedIndent;
+
     const code = `while True:\n${branch}`;
     return code;
 };
@@ -89,22 +94,17 @@ Python.forBlock['esp32_comment'] = function(block) {
 
 // Program Start - Main entry point
 Python.forBlock['program_start'] = function(block) {
-    // Disable indentation for top-level code
+    // Temporarily disable indent for top-level blocks in setup/main
     const originalIndent = Python.INDENT;
     Python.INDENT = '';
     const setupCode = Python.statementToCode(block, 'SETUP');
+    const mainCode = Python.statementToCode(block, 'MAIN');
     Python.INDENT = originalIndent;
 
-    const loopCode = Python.statementToCode(block, 'LOOP');
-
     let code = '# Setup (runs once)\n';
-    code += setupCode || '# No setup code\n';
-    code += '\n# Main loop\n';
-    if (loopCode) {
-        code += `while True:\n${loopCode}`;
-    } else {
-        code += '# No loop code\n';
-    }
+    code += setupCode || '# Add setup code here\n';
+    code += '\n# Main\n';
+    code += mainCode || '# Add main code here (use forever loop for continuous execution)\n';
     return code;
 };
 

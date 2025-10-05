@@ -149,6 +149,8 @@ Blockly.Blocks['esp32_forever'] = {
             .appendField("forever");
         this.appendStatementInput("DO")
             .setCheck(null);
+        this.setPreviousStatement(true, null);
+        this.setNextStatement(true, null);
         this.setColour(120);
         this.setTooltip("Repeat forever (while True)");
     }
@@ -187,12 +189,12 @@ Blockly.Blocks['program_start'] = {
             .appendField("🚀 Program Start");
         this.appendStatementInput("SETUP")
             .setCheck(null)
-            .appendField("Setup (runs once):");
-        this.appendStatementInput("LOOP")
+            .appendField("Setup:");
+        this.appendStatementInput("MAIN")
             .setCheck(null)
-            .appendField("Loop (runs forever):");
+            .appendField("Main:");
         this.setColour(230);
-        this.setTooltip("Main program entry point - all code must connect here");
+        this.setTooltip("Main program entry point - add forever loop in Main section");
         this.setDeletable(true);
     }
 };

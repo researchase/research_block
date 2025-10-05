@@ -150,15 +150,15 @@ Arduino.forBlock['program_start'] = function(block) {
     const originalIndent = Arduino.INDENT;
     Arduino.INDENT = '  ';
     const setupCode = Arduino.statementToCode(block, 'SETUP');
-    const loopCode = Arduino.statementToCode(block, 'LOOP');
+    const mainCode = Arduino.statementToCode(block, 'MAIN');
     Arduino.INDENT = originalIndent;
 
     const fullCode = `void setup() {
-${setupCode || '  // No setup code\n'}
+${setupCode || '  // Add setup code here\n'}
 }
 
 void loop() {
-${loopCode || '  // No loop code\n'}
+${mainCode || '  // Add main code here (use forever loop for continuous execution)\n'}
 }
 `;
     return fullCode;

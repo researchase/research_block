@@ -26,6 +26,7 @@ let flasher = new MicroPythonFlasher();
 let aiBuddy = new AIBuddy();
 let tutorialSystem = null;
 let isConnected = false;
+let autoSaveTimeout;
 
 // Three.js variables
 let scene, camera, renderer, controls;
@@ -70,6 +71,14 @@ function initBlockly() {
                 checkTutorialProgress();
             }
         }
+
+        // Auto-save workspace (debounced)
+        clearTimeout(autoSaveTimeout);
+        autoSaveTimeout = setTimeout(() => {
+            const xml = Blockly.Xml.workspaceToDom(workspace);
+            const xmlText = Blockly.Xml.domToText(xml);
+            localStorage.setItem('blockly_workspace_autosave', xmlText);
+        }, 1000);
     });
 }
 
@@ -372,6 +381,53 @@ document.getElementById('serial-input').addEventListener('keypress', (e) => {
         document.getElementById('send-serial').click();
     }
 });
+
+// Save Blocks to file
+document.getElementById('save-blocks-btn').addEventListener('click', () => {
+    const xml = Blockly.Xml.workspaceToDom(workspace);
+    const xmlText = Blockly.Xml.domToText(xml);
+
+    // Create blob and download
+    const blob = new Blob([xmlText], { type: 'text/xml' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'blocks.xml';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+
+    logToConsole('✅ Blocks saved to blocks.xml', 'success');
+});
+
+// Load Blocks from file
+document.getElementById('load-blocks-btn').addEventListener('click', () => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = '.xml';
+
+    input.onchange = (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = (event) => {
+            try {
+                workspace.clear();
+                const xml = Blockly.utils.xml.textToDom(event.target.result);
+                Blockly.Xml.domToWorkspace(xml, workspace);
+                logToConsole('✅ Blocks loaded from ' + file.name, 'success');
+            } catch (error) {
+                logToConsole(`❌ Error loading blocks: ${error.message}`, 'error');
+            }
+        };
+        reader.readAsText(file);
+    };
+
+    input.click();
+});
+
 
 // Set up serial data listener
 esp32Serial.onData = (data) => {
@@ -1172,6 +1228,19 @@ document.getElementById('reset-animation').addEventListener('click', () => {
 // Initialize on page load
 window.addEventListener('load', () => {
     initBlockly();
+
+    // Auto-load saved blocks
+    const savedBlocks = localStorage.getItem('blockly_workspace_autosave');
+    if (savedBlocks) {
+        try {
+            const xml = Blockly.utils.xml.textToDom(savedBlocks);
+            Blockly.Xml.domToWorkspace(xml, workspace);
+            console.log('Auto-loaded saved blocks');
+        } catch (error) {
+            console.error('Error auto-loading blocks:', error);
+        }
+    }
+
     updateButtonStates(false);
     updateApiKeyStatus();
 
