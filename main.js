@@ -317,10 +317,20 @@ document.getElementById('upload-btn').addEventListener('click', async () => {
 
     try {
         if (isBluetoothConnected) {
-            logToConsole('📱 Running code via Bluetooth...', 'info');
-            await btSerial.uploadCode(code);
-            logToConsole('✅ Code executed wirelessly!', 'success');
+            // For Bluetooth: import and run user_code.py (allows stop/reload)
+            logToConsole('📱 Running user_code.py via Bluetooth...', 'info');
+            const runCommand = `
+import sys
+# Remove cached module to reload fresh code
+if 'user_code' in sys.modules:
+    del sys.modules['user_code']
+# Import and run
+import user_code
+`;
+            await btSerial.uploadCode(runCommand);
+            logToConsole('✅ Started user_code.py wirelessly!', 'success');
         } else if (isConnected) {
+            // For USB: run code directly
             logToConsole('Running code via USB...', 'info');
             await esp32Serial.uploadCode(code, currentLanguage, false);
             logToConsole('Code executed!', 'success');
@@ -623,17 +633,12 @@ uart = BLEUART(ble, name="ESP32-BT")
 print("Bluetooth UART ready!")
 print("Device name: ESP32-BT")
 print("")
-print("TIP: Press Stop button before uploading new code")
+print("To run your block code, click 'Run Now' button")
+print("To upload new code: Stop -> Save to user_code.py -> Run Now")
 print("")
 
-# Import and run user code from blocks
-try:
-    import user_code
-    print("Loaded user_code.py from blocks")
-except ImportError:
-    print("No user_code.py - upload block code to user_code.py")
-except Exception as e:
-    print(f"Error in user_code: {e}")`,
+# Note: user_code is NOT auto-imported to allow stopping/reloading
+# Use "Run Now" button to execute user_code.py`,
 
     blink: `from machine import Pin
 import time
