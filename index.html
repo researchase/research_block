@@ -54,7 +54,15 @@
                 <div id="custom-tab" class="tab-content">
                     <div class="custom-code-container">
                         <div class="custom-code-header">
-                            <p>📝 Paste MicroPython code here to upload directly to ESP32</p>
+                            <div style="display: flex; align-items: center; gap: 10px;">
+                                <p style="margin: 0;">📝 Custom MicroPython Code</p>
+                                <select id="code-template" class="btn-small" style="padding: 4px 8px;">
+                                    <option value="">Load Template...</option>
+                                    <option value="bluetooth">Bluetooth UART Firmware</option>
+                                    <option value="blink">Simple LED Blink</option>
+                                    <option value="wifi">WiFi Connect</option>
+                                </select>
+                            </div>
                             <div class="custom-code-actions">
                                 <button id="upload-custom-btn" class="btn-small" disabled>▶ Run Now</button>
                                 <button id="save-custom-btn" class="btn-small" disabled>💾 Save to main.py</button>
