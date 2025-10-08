@@ -213,6 +213,9 @@ function updateButtonStates(connected, connectionType = 'usb') {
 
     // Update button text
     document.getElementById('connect-btn').textContent = isConnected ? 'Disconnect' : 'Connect USB';
+
+    // Update custom code buttons
+    updateCustomCodeButtons();
 }
 
 // Event Listeners
@@ -446,6 +449,68 @@ document.getElementById('serial-input').addEventListener('keypress', (e) => {
         document.getElementById('send-serial').click();
     }
 });
+
+// Custom Code Tab - Upload to ESP32
+document.getElementById('upload-custom-btn').addEventListener('click', async () => {
+    const code = document.getElementById('custom-code-input').value.trim();
+
+    if (!code) {
+        logToConsole('⚠️ No code to upload', 'warning');
+        return;
+    }
+
+    try {
+        if (isBluetoothConnected) {
+            logToConsole('📱 Uploading custom code via Bluetooth...', 'info');
+            await btSerial.uploadCode(code);
+            logToConsole('✅ Custom code executed wirelessly!', 'success');
+        } else if (isConnected) {
+            logToConsole('Uploading custom code via USB...', 'info');
+            await esp32Serial.uploadCode(code, 'python', false);
+            logToConsole('✅ Custom code executed!', 'success');
+        }
+    } catch (error) {
+        logToConsole(`❌ Upload error: ${error.message}`, 'error');
+    }
+});
+
+// Custom Code Tab - Save to main.py
+document.getElementById('save-custom-btn').addEventListener('click', async () => {
+    const code = document.getElementById('custom-code-input').value.trim();
+
+    if (!code) {
+        logToConsole('⚠️ No code to save', 'warning');
+        return;
+    }
+
+    try {
+        if (isBluetoothConnected) {
+            logToConsole('📱 Saving custom code to main.py via Bluetooth...', 'info');
+            await btSerial.saveToFile(code, 'main.py');
+            logToConsole('✅ Saved to main.py wirelessly! Will run on boot.', 'success');
+        } else if (isConnected) {
+            logToConsole('Saving custom code to main.py via USB...', 'info');
+            await esp32Serial.uploadCode(code, 'python', true);
+            logToConsole('✅ Saved to main.py! Will run on boot.', 'success');
+        }
+    } catch (error) {
+        logToConsole(`❌ Save error: ${error.message}`, 'error');
+    }
+});
+
+// Custom Code Tab - Clear
+document.getElementById('clear-custom-btn').addEventListener('click', () => {
+    if (confirm('Clear all custom code?')) {
+        document.getElementById('custom-code-input').value = '';
+    }
+});
+
+// Enable/disable custom code buttons based on connection
+function updateCustomCodeButtons() {
+    const anyConnection = isConnected || isBluetoothConnected;
+    document.getElementById('upload-custom-btn').disabled = !anyConnection;
+    document.getElementById('save-custom-btn').disabled = !anyConnection;
+}
 
 // Save Blocks to file
 document.getElementById('save-blocks-btn').addEventListener('click', () => {

@@ -24,7 +24,8 @@
       "Bash(/opt/homebrew/lib/ruby/gems/3.4.0/bin/pod install)",
       "Bash(npx cap open:*)",
       "Bash(open ios/App/App.xcworkspace)",
-      "Bash(open /Users/jsondawn/Documents/research/robotics/research_block/ios/App/App.xcworkspace)"
+      "Bash(open /Users/jsondawn/Documents/research/robotics/research_block/ios/App/App.xcworkspace)",
+      "Bash(npm run deploy:*)"
     ],
     "deny": [],
     "ask": []
