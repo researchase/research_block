@@ -147,25 +147,32 @@ export class ESP32Serial {
             await this.write('\x03');
             await this.sleep(100);
 
-            // Enter raw REPL mode (Ctrl+A)
-            await this.write('\x01');
+            // Enter paste mode (Ctrl+E) which handles multi-line code better
+            await this.write('\x05');
             await this.sleep(200);
 
-            // Create file writing code - properly escaped
-            const escapedCode = code.replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\n/g, '\\n');
-            const fileCode = `f = open('${filename}', 'w')\nf.write('${escapedCode}')\nf.close()\n`;
+            // Write code to open file and write line by line
+            await this.write(`f = open('${filename}', 'w')\n`);
 
-            // Send the file writing command
-            await this.write(fileCode);
+            // Split code into lines and write each line
+            const lines = code.split('\n');
+            for (let i = 0; i < lines.length; i++) {
+                const line = lines[i].replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+                if (i < lines.length - 1) {
+                    // Add newline for all but last line
+                    await this.write(`f.write('${line}\\n')\n`);
+                } else {
+                    // Last line might not need newline
+                    await this.write(`f.write('${line}')\n`);
+                }
+            }
+
+            await this.write('f.close()\n');
             await this.sleep(100);
 
-            // Execute (Ctrl+D)
+            // Execute paste mode (Ctrl+D)
             await this.write('\x04');
             await this.sleep(500);
-
-            // Return to normal REPL (Ctrl+B)
-            await this.write('\x02');
-            await this.sleep(100);
 
             return true;
         } catch (error) {

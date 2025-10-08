@@ -134,31 +134,42 @@ export class BluetoothSerial {
         }
     }
 
-    // Save code to main.py on ESP32
+    // Save code to file on ESP32
     async saveToFile(code, filename = 'main.py') {
         if (!this.isConnected) {
             throw new Error('Bluetooth not connected');
         }
 
         try {
-            // Enter raw REPL mode
+            // Interrupt any running program
             await this.sendData('\x03');
             await new Promise(resolve => setTimeout(resolve, 100));
-            await this.sendData('\x01');
+
+            // Enter paste mode (Ctrl+E)
+            await this.sendData('\x05');
             await new Promise(resolve => setTimeout(resolve, 200));
 
-            // Write file using MicroPython
-            const writeCommand = `
-f = open('${filename}', 'w')
-f.write('''${code.replace(/'/g, "\\'")}''')
-f.close()
-print('File saved: ${filename}')
-`;
-            await this.sendData(writeCommand);
+            // Write code to open file and write line by line
+            await this.sendData(`f = open('${filename}', 'w')\n`);
+
+            // Split code into lines and write each line
+            const lines = code.split('\n');
+            for (let i = 0; i < lines.length; i++) {
+                const line = lines[i].replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+                if (i < lines.length - 1) {
+                    await this.sendData(`f.write('${line}\\n')\n`);
+                } else {
+                    await this.sendData(`f.write('${line}')\n`);
+                }
+            }
+
+            await this.sendData('f.close()\n');
+            await this.sendData(`print('Saved ${filename}')\n`);
             await new Promise(resolve => setTimeout(resolve, 100));
 
-            // Execute
+            // Execute paste mode (Ctrl+D)
             await this.sendData('\x04');
+            await new Promise(resolve => setTimeout(resolve, 500));
 
             console.log(`Code saved to ${filename} via Bluetooth!`);
             return true;
