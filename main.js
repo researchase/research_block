@@ -205,8 +205,10 @@ function updateButtonStates(connected, connectionType = 'usb') {
     // Files only work with USB (need file system access)
     document.getElementById('files-btn').disabled = !isConnected || currentLanguage !== 'python';
 
-    // Serial features only work with USB
-    document.getElementById('interrupt-btn').disabled = !isConnected;
+    // Interrupt (Stop) works with both USB and Bluetooth
+    document.getElementById('interrupt-btn').disabled = !anyConnection;
+
+    // Reset and serial input only work with USB
     document.getElementById('reset-btn').disabled = !isConnected;
     document.getElementById('serial-input').disabled = !isConnected;
     document.getElementById('send-serial').disabled = !isConnected;
@@ -401,8 +403,13 @@ document.getElementById('delete-file-btn').addEventListener('click', async () =>
 
 document.getElementById('interrupt-btn').addEventListener('click', async () => {
     try {
-        await esp32Serial.interrupt();
-        logToConsole('Sent interrupt signal (Ctrl+C)', 'info');
+        if (isBluetoothConnected) {
+            await btSerial.sendData('\x03');
+            logToConsole('📱 Sent stop signal (Ctrl+C) via Bluetooth', 'info');
+        } else if (isConnected) {
+            await esp32Serial.interrupt();
+            logToConsole('Sent interrupt signal (Ctrl+C)', 'info');
+        }
     } catch (error) {
         logToConsole('Interrupt error: ' + error.message, 'error');
     }
@@ -597,15 +604,18 @@ ble = bluetooth.BLE()
 uart = BLEUART(ble, name="ESP32-BT")
 print("Bluetooth UART ready!")
 print("Device name: ESP32-BT")
+print("")
+print("TIP: Press Stop button before uploading new code")
+print("")
 
 # Import and run user code from blocks
 try:
     import user_code
-    print("Running user code from blocks...")
+    print("Loaded user_code.py from blocks")
 except ImportError:
-    print("No user_code.py found - upload your block code to user_code.py")
+    print("No user_code.py - upload block code to user_code.py")
 except Exception as e:
-    print(f"Error running user code: {e}")`,
+    print(f"Error in user_code: {e}")`,
 
     blink: `from machine import Pin
 import time
