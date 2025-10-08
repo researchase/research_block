@@ -450,14 +450,38 @@ document.getElementById('serial-input').addEventListener('keypress', (e) => {
     }
 });
 
+// Function to normalize indentation (remove common leading whitespace)
+function normalizeIndentation(code) {
+    const lines = code.split('\n');
+
+    // Find minimum indentation (excluding empty lines)
+    let minIndent = Infinity;
+    for (const line of lines) {
+        if (line.trim().length > 0) {
+            const leadingSpaces = line.match(/^(\s*)/)[1].length;
+            minIndent = Math.min(minIndent, leadingSpaces);
+        }
+    }
+
+    // Remove the common indentation from all lines
+    if (minIndent > 0 && minIndent !== Infinity) {
+        return lines.map(line => line.slice(minIndent)).join('\n');
+    }
+
+    return code;
+}
+
 // Custom Code Tab - Upload to ESP32
 document.getElementById('upload-custom-btn').addEventListener('click', async () => {
-    const code = document.getElementById('custom-code-input').value.trim();
+    let code = document.getElementById('custom-code-input').value.trim();
 
     if (!code) {
         logToConsole('⚠️ No code to upload', 'warning');
         return;
     }
+
+    // Normalize indentation to remove common leading spaces
+    code = normalizeIndentation(code);
 
     try {
         if (isBluetoothConnected) {
@@ -476,12 +500,15 @@ document.getElementById('upload-custom-btn').addEventListener('click', async () 
 
 // Custom Code Tab - Save to main.py
 document.getElementById('save-custom-btn').addEventListener('click', async () => {
-    const code = document.getElementById('custom-code-input').value.trim();
+    let code = document.getElementById('custom-code-input').value.trim();
 
     if (!code) {
         logToConsole('⚠️ No code to save', 'warning');
         return;
     }
+
+    // Normalize indentation to remove common leading spaces
+    code = normalizeIndentation(code);
 
     try {
         if (isBluetoothConnected) {
