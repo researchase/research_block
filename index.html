@@ -8,8 +8,8 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github.min.css">
-  <script type="module" crossorigin src="/research_block/assets/index-DT6U0qVm.js"></script>
-  <link rel="stylesheet" crossorigin href="/research_block/assets/index-BrPeUfRB.css">
+  <script type="module" crossorigin src="/research_block/assets/index-C8jYMq4n.js"></script>
+  <link rel="stylesheet" crossorigin href="/research_block/assets/index-D1QhvCXq.css">
 </head>
 <body>
     <div class="container">
@@ -43,6 +43,7 @@
                 <div class="panel-header">
                     <div class="tabs">
                         <button class="tab-btn active" data-tab="code">Generated Code</button>
+                        <button class="tab-btn" data-tab="custom">Custom Code</button>
                         <button class="tab-btn" data-tab="layout">Electronics Layout</button>
                         <button class="tab-btn" data-tab="ai">AI Buddy</button>
                     </div>
@@ -50,6 +51,32 @@
                 </div>
                 <div id="code-tab" class="tab-content active">
                     <pre><code id="code-output" class="language-python"></code></pre>
+                </div>
+                <div id="custom-tab" class="tab-content">
+                    <div class="custom-code-container">
+                        <div class="custom-code-header">
+                            <p>📝 Paste MicroPython code here to upload directly to ESP32</p>
+                            <div class="custom-code-actions">
+                                <button id="upload-custom-btn" class="btn-small" disabled>▶ Run Now</button>
+                                <button id="save-custom-btn" class="btn-small" disabled>💾 Save to main.py</button>
+                                <button id="clear-custom-btn" class="btn-small">Clear</button>
+                            </div>
+                        </div>
+                        <textarea id="custom-code-input" placeholder="# Paste your MicroPython code here
+# Example: Bluetooth firmware, custom scripts, etc.
+
+from machine import Pin
+import time
+
+led = Pin(2, Pin.OUT)
+
+while True:
+    led.value(1)
+    time.sleep(1)
+    led.value(0)
+    time.sleep(1)
+"></textarea>
+                    </div>
                 </div>
                 <div id="ai-tab" class="tab-content">
                     <div class="ai-chat-container">
