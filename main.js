@@ -205,6 +205,9 @@ function updateButtonStates(connected, connectionType = 'usb') {
     // Files only work with USB (need file system access)
     document.getElementById('files-btn').disabled = !isConnected || currentLanguage !== 'python';
 
+    // Stop Code button works with both USB and Bluetooth
+    document.getElementById('stop-code-btn').disabled = !anyConnection;
+
     // Interrupt (Stop) works with both USB and Bluetooth
     document.getElementById('interrupt-btn').disabled = !anyConnection;
 
@@ -286,6 +289,21 @@ document.getElementById('bt-connect-btn').addEventListener('click', async () => 
         }
     } catch (error) {
         logToConsole('Bluetooth error: ' + error.message, 'error');
+    }
+});
+
+// Stop Code button - Sends Ctrl+C to interrupt running code
+document.getElementById('stop-code-btn').addEventListener('click', async () => {
+    try {
+        if (isBluetoothConnected) {
+            await btSerial.sendData('\x03');
+            logToConsole('⏹ Stopped code via Bluetooth (Ctrl+C)', 'success');
+        } else if (isConnected) {
+            await esp32Serial.interrupt();
+            logToConsole('⏹ Stopped code via USB (Ctrl+C)', 'success');
+        }
+    } catch (error) {
+        logToConsole('Stop error: ' + error.message, 'error');
     }
 });
 
