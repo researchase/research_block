@@ -296,8 +296,13 @@ document.getElementById('bt-connect-btn').addEventListener('click', async () => 
 document.getElementById('stop-code-btn').addEventListener('click', async () => {
     try {
         if (isBluetoothConnected) {
-            await btSerial.sendData('\x03');
-            logToConsole('⏹ Stopped code via Bluetooth (Ctrl+C)', 'success');
+            logToConsole('⏹ Sending stop signal via Bluetooth...', 'info');
+            // Send multiple Ctrl+C signals to ensure it gets through
+            for (let i = 0; i < 5; i++) {
+                await btSerial.sendData('\x03');
+                await new Promise(resolve => setTimeout(resolve, 100));
+            }
+            logToConsole('✅ Stop signals sent. Wait a moment then upload new code.', 'success');
         } else if (isConnected) {
             await esp32Serial.interrupt();
             logToConsole('⏹ Stopped code via USB (Ctrl+C)', 'success');
@@ -432,8 +437,13 @@ document.getElementById('delete-file-btn').addEventListener('click', async () =>
 document.getElementById('interrupt-btn').addEventListener('click', async () => {
     try {
         if (isBluetoothConnected) {
-            await btSerial.sendData('\x03');
-            logToConsole('📱 Sent stop signal (Ctrl+C) via Bluetooth', 'info');
+            logToConsole('📱 Sending stop signals via Bluetooth...', 'info');
+            // Send multiple Ctrl+C signals to ensure it gets through
+            for (let i = 0; i < 5; i++) {
+                await btSerial.sendData('\x03');
+                await new Promise(resolve => setTimeout(resolve, 100));
+            }
+            logToConsole('✅ Stop signals sent via Bluetooth', 'success');
         } else if (isConnected) {
             await esp32Serial.interrupt();
             logToConsole('Sent interrupt signal (Ctrl+C)', 'info');
