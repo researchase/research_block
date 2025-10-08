@@ -137,6 +137,11 @@ export class ESP32Serial {
 
     // Save code to main.py file (runs on boot)
     async saveToMainPy(code) {
+        return await this.saveToFile(code, 'main.py');
+    }
+
+    // Save code to any file on ESP32
+    async saveToFile(code, filename) {
         try {
             // Interrupt any running program
             await this.write('\x03');
@@ -148,7 +153,7 @@ export class ESP32Serial {
 
             // Create file writing code - properly escaped
             const escapedCode = code.replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\n/g, '\\n');
-            const fileCode = `f = open('main.py', 'w')\nf.write('${escapedCode}')\nf.close()\n`;
+            const fileCode = `f = open('${filename}', 'w')\nf.write('${escapedCode}')\nf.close()\n`;
 
             // Send the file writing command
             await this.write(fileCode);
@@ -164,7 +169,7 @@ export class ESP32Serial {
 
             return true;
         } catch (error) {
-            throw new Error('Failed to save to main.py: ' + error.message);
+            throw new Error(`Failed to save to ${filename}: ` + error.message);
         }
     }
 

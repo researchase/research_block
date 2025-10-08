@@ -320,13 +320,13 @@ document.getElementById('save-btn').addEventListener('click', async () => {
 
     try {
         if (isBluetoothConnected) {
-            logToConsole('📱 Saving code to main.py via Bluetooth...', 'info');
-            await btSerial.saveToFile(code, 'main.py');
-            logToConsole('✅ Code saved wirelessly! Will run on boot.', 'success');
+            logToConsole('📱 Saving block code to user_code.py via Bluetooth...', 'info');
+            await btSerial.saveToFile(code, 'user_code.py');
+            logToConsole('✅ Saved to user_code.py! Will be imported by Bluetooth firmware.', 'success');
         } else if (isConnected) {
-            logToConsole('Saving code to main.py via USB...', 'info');
-            await esp32Serial.uploadCode(code, currentLanguage, true);
-            logToConsole('Code saved to main.py! Will run on boot.', 'success');
+            logToConsole('Saving block code to user_code.py via USB...', 'info');
+            await esp32Serial.saveToFile(code, 'user_code.py');
+            logToConsole('✅ Saved to user_code.py! Will be imported by Bluetooth firmware.', 'success');
         }
     } catch (error) {
         logToConsole('Save error: ' + error.message, 'error');
@@ -596,7 +596,16 @@ def advertising_payload(limited_disc=False, br_edr=False, name=None, services=No
 ble = bluetooth.BLE()
 uart = BLEUART(ble, name="ESP32-BT")
 print("Bluetooth UART ready!")
-print("Device name: ESP32-BT")`,
+print("Device name: ESP32-BT")
+
+# Import and run user code from blocks
+try:
+    import user_code
+    print("Running user code from blocks...")
+except ImportError:
+    print("No user_code.py found - upload your block code to user_code.py")
+except Exception as e:
+    print(f"Error running user code: {e}")`,
 
     blink: `from machine import Pin
 import time
