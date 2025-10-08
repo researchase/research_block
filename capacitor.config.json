@@ -1,0 +1,21 @@
+{
+  "appId": "com.researchase.visualprogrammer",
+  "appName": "ResearchAce",
+  "webDir": "dist",
+  "server": {
+    "cleartext": true
+  },
+  "ios": {
+    "contentInset": "always"
+  },
+  "plugins": {
+    "BluetoothLe": {
+      "displayStrings": {
+        "scanning": "Scanning for ESP32...",
+        "cancel": "Cancel",
+        "availableDevices": "Available Devices",
+        "noDeviceFound": "No ESP32 found"
+      }
+    }
+  }
+}

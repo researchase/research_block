@@ -1027,8 +1027,8 @@ header h1 {
     fill: rgba(255, 255, 255, 0.35);
 }
 
-/* Responsive design */
-@media (max-width: 768px) {
+/* Responsive design for mobile/tablet */
+@media (max-width: 1024px) {
     .main-content {
         flex-direction: column;
     }
@@ -1036,16 +1036,81 @@ header h1 {
     .workspace-panel,
     .code-panel {
         flex: 1;
+        margin: 8px;
+        min-height: 300px;
     }
 
+    .resize-handle {
+        display: none;
+    }
+}
+
+@media (max-width: 768px) {
     header {
         flex-direction: column;
-        gap: 10px;
+        gap: 8px;
         align-items: stretch;
+        padding: 10px 15px;
+    }
+
+    header h1 {
+        font-size: 14px;
+        text-align: center;
     }
 
     .header-controls {
-        justify-content: stretch;
+        justify-content: center;
         flex-wrap: wrap;
+        gap: 4px;
+    }
+
+    .btn-small {
+        font-size: 11px;
+        padding: 5px 10px;
+    }
+
+    select {
+        font-size: 11px;
+        padding: 5px 8px;
+    }
+
+    .workspace-panel,
+    .code-panel {
+        margin: 4px;
+        border-radius: 8px;
+    }
+
+    .panel-header h3 {
+        font-size: 13px;
+    }
+
+    .tab-btn {
+        font-size: 11px;
+        padding: 6px 12px;
+    }
+
+    /* Make blockly toolbox more touch-friendly */
+    .blocklyTreeRow {
+        min-height: 44px;
+    }
+
+    /* Larger touch targets for mobile */
+    .tutorial-active-badge {
+        bottom: 15px;
+        right: 15px;
+        font-size: 11px;
+        padding: 8px 12px;
+    }
+}
+
+/* Landscape mobile optimization */
+@media (max-width: 768px) and (orientation: landscape) {
+    .main-content {
+        flex-direction: row;
+    }
+
+    .workspace-panel,
+    .code-panel {
+        min-height: auto;
     }
 }

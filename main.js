@@ -5,6 +5,9 @@ import { pythonGenerator } from './generators/python_generator.js';
 import './generators/custom_python_generator.js';
 import { arduinoGenerator } from './generators/arduino_generator.js';
 import { ESP32Serial } from './serial.js';
+import { BluetoothSerial } from './bluetooth.js';
+import { BluetoothCapacitor } from './bluetooth-capacitor.js';
+import { Capacitor } from '@capacitor/core';
 import { MicroPythonFlasher } from './flasher.js';
 import { AIBuddy } from './ai-buddy.js';
 import { TutorialSystem } from './tutorial-system.js';
@@ -22,10 +25,13 @@ hljs.registerLanguage('cpp', cpp);
 let workspace;
 let currentLanguage = 'python';
 let esp32Serial = new ESP32Serial();
+// Use Capacitor Bluetooth on iOS, Web Bluetooth on other platforms
+let btSerial = Capacitor.getPlatform() === 'ios' ? new BluetoothCapacitor() : new BluetoothSerial();
 let flasher = new MicroPythonFlasher();
 let aiBuddy = new AIBuddy();
 let tutorialSystem = null;
 let isConnected = false;
+let isBluetoothConnected = false;
 let autoSaveTimeout;
 
 // Three.js variables
@@ -185,16 +191,28 @@ function logToConsole(message, type = 'info') {
 }
 
 // Enable/disable buttons based on connection state
-function updateButtonStates(connected) {
-    isConnected = connected;
-    document.getElementById('upload-btn').disabled = !connected || currentLanguage !== 'python';
-    document.getElementById('save-btn').disabled = !connected || currentLanguage !== 'python';
-    document.getElementById('files-btn').disabled = !connected || currentLanguage !== 'python';
-    document.getElementById('interrupt-btn').disabled = !connected;
-    document.getElementById('reset-btn').disabled = !connected;
-    document.getElementById('serial-input').disabled = !connected;
-    document.getElementById('send-serial').disabled = !connected;
-    document.getElementById('connect-btn').textContent = connected ? 'Disconnect' : 'Connect ESP32';
+function updateButtonStates(connected, connectionType = 'usb') {
+    if (connectionType === 'usb') {
+        isConnected = connected;
+    }
+
+    const anyConnection = isConnected || isBluetoothConnected;
+
+    // Upload and save work with both USB and Bluetooth
+    document.getElementById('upload-btn').disabled = !anyConnection || currentLanguage !== 'python';
+    document.getElementById('save-btn').disabled = !anyConnection || currentLanguage !== 'python';
+
+    // Files only work with USB (need file system access)
+    document.getElementById('files-btn').disabled = !isConnected || currentLanguage !== 'python';
+
+    // Serial features only work with USB
+    document.getElementById('interrupt-btn').disabled = !isConnected;
+    document.getElementById('reset-btn').disabled = !isConnected;
+    document.getElementById('serial-input').disabled = !isConnected;
+    document.getElementById('send-serial').disabled = !isConnected;
+
+    // Update button text
+    document.getElementById('connect-btn').textContent = isConnected ? 'Disconnect' : 'Connect USB';
 }
 
 // Event Listeners
@@ -213,6 +231,7 @@ document.getElementById('language-select').addEventListener('change', (e) => {
     updateButtonStates(isConnected);
 });
 
+// USB Connect
 document.getElementById('connect-btn').addEventListener('click', async () => {
     try {
         if (isConnected) {
@@ -223,11 +242,45 @@ document.getElementById('connect-btn').addEventListener('click', async () => {
             const connected = await esp32Serial.connect();
             if (connected) {
                 updateButtonStates(true);
-                logToConsole('Connected to ESP32!', 'success');
+                logToConsole('Connected to ESP32 via USB!', 'success');
             }
         }
     } catch (error) {
-        logToConsole('Connection error: ' + error.message, 'error');
+        logToConsole('USB connection error: ' + error.message, 'error');
+    }
+});
+
+// Bluetooth Connect
+document.getElementById('bt-connect-btn').addEventListener('click', async () => {
+    // Check if Bluetooth is supported (Web or Capacitor)
+    const isIOS = Capacitor.getPlatform() === 'ios';
+    const isSupported = isIOS ? await BluetoothCapacitor.isSupported() : BluetoothSerial.isSupported();
+
+    if (!isSupported) {
+        logToConsole('❌ Bluetooth not supported on this device', 'error');
+        return;
+    }
+
+    try {
+        if (isBluetoothConnected) {
+            await btSerial.disconnect();
+            isBluetoothConnected = false;
+            updateButtonStates(false);
+            document.getElementById('bt-connect-btn').textContent = '📱 Bluetooth';
+            logToConsole('Disconnected from Bluetooth', 'info');
+        } else {
+            logToConsole('📱 Select your ESP32 Bluetooth device...', 'info');
+            const connected = await btSerial.connect();
+            if (connected) {
+                isBluetoothConnected = true;
+                updateButtonStates(true, 'bluetooth');
+                document.getElementById('bt-connect-btn').textContent = '📱 Disconnect';
+                logToConsole(`✅ Connected to ${btSerial.getDeviceName()} via Bluetooth!`, 'success');
+                logToConsole('💡 You can now upload code wirelessly', 'info');
+            }
+        }
+    } catch (error) {
+        logToConsole('Bluetooth error: ' + error.message, 'error');
     }
 });
 
@@ -238,11 +291,17 @@ document.getElementById('upload-btn').addEventListener('click', async () => {
     }
 
     const code = document.getElementById('code-output').textContent;
-    logToConsole('Running code on ESP32...', 'info');
 
     try {
-        await esp32Serial.uploadCode(code, currentLanguage, false);
-        logToConsole('Code executed!', 'success');
+        if (isBluetoothConnected) {
+            logToConsole('📱 Running code via Bluetooth...', 'info');
+            await btSerial.uploadCode(code);
+            logToConsole('✅ Code executed wirelessly!', 'success');
+        } else if (isConnected) {
+            logToConsole('Running code via USB...', 'info');
+            await esp32Serial.uploadCode(code, currentLanguage, false);
+            logToConsole('Code executed!', 'success');
+        }
     } catch (error) {
         logToConsole('Upload error: ' + error.message, 'error');
     }
@@ -255,11 +314,17 @@ document.getElementById('save-btn').addEventListener('click', async () => {
     }
 
     const code = document.getElementById('code-output').textContent;
-    logToConsole('Saving code to main.py...', 'info');
 
     try {
-        await esp32Serial.uploadCode(code, currentLanguage, true);
-        logToConsole('Code saved to main.py! Will run on boot.', 'success');
+        if (isBluetoothConnected) {
+            logToConsole('📱 Saving code to main.py via Bluetooth...', 'info');
+            await btSerial.saveToFile(code, 'main.py');
+            logToConsole('✅ Code saved wirelessly! Will run on boot.', 'success');
+        } else if (isConnected) {
+            logToConsole('Saving code to main.py via USB...', 'info');
+            await esp32Serial.uploadCode(code, currentLanguage, true);
+            logToConsole('Code saved to main.py! Will run on boot.', 'success');
+        }
     } catch (error) {
         logToConsole('Save error: ' + error.message, 'error');
     }
@@ -430,6 +495,7 @@ document.getElementById('load-blocks-btn').addEventListener('click', () => {
 
 
 // Set up serial data listener
+// Set up USB serial data listener
 esp32Serial.onData = (data) => {
     // Check if raw output mode is enabled
     const showRaw = document.getElementById('raw-output-toggle')?.checked;
@@ -480,6 +546,11 @@ esp32Serial.onData = (data) => {
     if (output.trim()) {
         logToConsole(output, 'serial');
     }
+};
+
+// Set up Bluetooth serial data listener
+btSerial.onData = (data) => {
+    logToConsole(data, 'serial');
 };
 
 // Flash MicroPython
