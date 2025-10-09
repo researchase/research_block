@@ -74,14 +74,15 @@ Python.forBlock['esp32_forever'] = function(block) {
     const branch = Python.statementToCode(block, 'DO') || Python.INDENT + 'pass\n';
     Python.INDENT = savedIndent;
 
-    const code = `while True:\n${branch}`;
+    // Add stop flag check for Bluetooth control
+    const code = `while _continue_running:\n${branch}`;
     return code;
 };
 
 // Wait Until
 Python.forBlock['esp32_wait_until'] = function(block) {
     const condition = Python.valueToCode(block, 'CONDITION', Python.ORDER_NONE) || 'False';
-    const code = `while not (${condition}):\n    time.sleep_ms(10)\n`;
+    const code = `while _continue_running and not (${condition}):\n    time.sleep_ms(10)\n`;
     return code;
 };
 
@@ -101,7 +102,9 @@ Python.forBlock['program_start'] = function(block) {
     const mainCode = Python.statementToCode(block, 'MAIN');
     Python.INDENT = originalIndent;
 
-    let code = '# Setup (runs once)\n';
+    let code = '# Control flag for stopping code via Bluetooth\n';
+    code += '_continue_running = True\n\n';
+    code += '# Setup (runs once)\n';
     code += setupCode || '# Add setup code here\n';
     code += '\n# Main\n';
     code += mainCode || '# Add main code here (use forever loop for continuous execution)\n';
@@ -114,7 +117,11 @@ Python.forBlock['simple_program'] = function(block) {
     Python.INDENT = '';
     const code = Python.statementToCode(block, 'CODE');
     Python.INDENT = originalIndent;
-    return code || '# Add your code here\n';
+
+    let fullCode = '# Control flag for stopping code via Bluetooth\n';
+    fullCode += '_continue_running = True\n\n';
+    fullCode += code || '# Add your code here\n';
+    return fullCode;
 };
 
 // Function Definition

@@ -292,17 +292,15 @@ document.getElementById('bt-connect-btn').addEventListener('click', async () => 
     }
 });
 
-// Stop Code button - Sends Ctrl+C to interrupt running code
+// Stop Code button - Sends stop signal to running code
 document.getElementById('stop-code-btn').addEventListener('click', async () => {
     try {
         if (isBluetoothConnected) {
-            logToConsole('⏹ Sending stop signal via Bluetooth...', 'info');
-            // Send multiple Ctrl+C signals to ensure it gets through
-            for (let i = 0; i < 5; i++) {
-                await btSerial.sendData('\x03');
-                await new Promise(resolve => setTimeout(resolve, 100));
-            }
-            logToConsole('✅ Stop signals sent. Wait a moment then upload new code.', 'success');
+            logToConsole('⏹ Stopping user code via Bluetooth...', 'info');
+            // Send special stop command that sets _continue_running flag to False
+            await btSerial.sendData('__STOP_USER_CODE__');
+            await new Promise(resolve => setTimeout(resolve, 500));
+            logToConsole('✅ Stop signal sent! Code should stop within 1 second.', 'success');
         } else if (isConnected) {
             await esp32Serial.interrupt();
             logToConsole('⏹ Stopped code via USB (Ctrl+C)', 'success');
@@ -329,7 +327,7 @@ import sys
 # Remove cached module to reload fresh code
 if 'user_code' in sys.modules:
     del sys.modules['user_code']
-# Import and run
+# Import and run (this resets _continue_running to True)
 import user_code
 `;
             await btSerial.uploadCode(runCommand);
@@ -616,10 +614,20 @@ class BLEUART:
             conn_handle, value_handle = data
             if conn_handle in self._connections and value_handle == self._rx_handle:
                 value = self._ble.gatts_read(self._rx_handle)
-                try:
-                    exec(value.decode())
-                except Exception as e:
-                    print(str(e))
+                cmd = value.decode().strip()
+                # Special command to stop user code by setting flag
+                if cmd == "__STOP_USER_CODE__":
+                    try:
+                        import user_code
+                        user_code._continue_running = False
+                        print("Stop signal sent to user code")
+                    except:
+                        print("No user code running")
+                else:
+                    try:
+                        exec(cmd)
+                    except Exception as e:
+                        print(str(e))
 
     def _advertise(self, interval_us=500000):
         self._ble.gap_advertise(interval_us, adv_data=self._payload)
