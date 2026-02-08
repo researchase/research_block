@@ -22,11 +22,9 @@
                 <button id="save-blocks-btn" class="btn-small">💾 Save</button>
                 <button id="load-blocks-btn" class="btn-small">📁 Load</button>
                 <button id="flash-btn" class="btn-small">Flash MicroPython</button>
-                <button id="connect-btn" class="btn-small">Connect USB</button>
-                <button id="bt-connect-btn" class="btn-small">📱 Bluetooth</button>
-                <button id="stop-code-btn" class="btn-small" disabled style="background: #e74c3c;">⏹ Stop Code</button>
+                <button id="connect-btn" class="btn-small">Connect ESP32</button>
                 <button id="upload-btn" class="btn-small" disabled>Run Now</button>
-                <button id="save-btn" class="btn-small" disabled>Save to user_code.py</button>
+                <button id="save-btn" class="btn-small" disabled>Save to main.py</button>
                 <button id="files-btn" class="btn-small" disabled>Files</button>
             </div>
         </header>
@@ -43,7 +41,6 @@
                 <div class="panel-header">
                     <div class="tabs">
                         <button class="tab-btn active" data-tab="code">Generated Code</button>
-                        <button class="tab-btn" data-tab="custom">Custom Code</button>
                         <button class="tab-btn" data-tab="layout">Electronics Layout</button>
                         <button class="tab-btn" data-tab="ai">AI Buddy</button>
                     </div>
@@ -51,40 +48,6 @@
                 </div>
                 <div id="code-tab" class="tab-content active">
                     <pre><code id="code-output" class="language-python"></code></pre>
-                </div>
-                <div id="custom-tab" class="tab-content">
-                    <div class="custom-code-container">
-                        <div class="custom-code-header">
-                            <div style="display: flex; align-items: center; gap: 10px;">
-                                <p style="margin: 0;">📝 Custom MicroPython Code</p>
-                                <select id="code-template" class="btn-small" style="padding: 4px 8px;">
-                                    <option value="">Load Template...</option>
-                                    <option value="bluetooth">Bluetooth UART Firmware</option>
-                                    <option value="blink">Simple LED Blink</option>
-                                    <option value="wifi">WiFi Connect</option>
-                                </select>
-                            </div>
-                            <div class="custom-code-actions">
-                                <button id="upload-custom-btn" class="btn-small" disabled>▶ Run Now</button>
-                                <button id="save-custom-btn" class="btn-small" disabled>💾 Save to main.py</button>
-                                <button id="clear-custom-btn" class="btn-small">Clear</button>
-                            </div>
-                        </div>
-                        <textarea id="custom-code-input" placeholder="# Paste your MicroPython code here
-# Example: Bluetooth firmware, custom scripts, etc.
-
-from machine import Pin
-import time
-
-led = Pin(2, Pin.OUT)
-
-while True:
-    led.value(1)
-    time.sleep(1)
-    led.value(0)
-    time.sleep(1)
-"></textarea>
-                    </div>
                 </div>
                 <div id="ai-tab" class="tab-content">
                     <div class="ai-chat-container">

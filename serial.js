@@ -137,46 +137,34 @@ export class ESP32Serial {
 
     // Save code to main.py file (runs on boot)
     async saveToMainPy(code) {
-        return await this.saveToFile(code, 'main.py');
-    }
-
-    // Save code to any file on ESP32
-    async saveToFile(code, filename) {
         try {
             // Interrupt any running program
             await this.write('\x03');
             await this.sleep(100);
 
-            // Enter paste mode (Ctrl+E) which handles multi-line code better
-            await this.write('\x05');
+            // Enter raw REPL mode (Ctrl+A)
+            await this.write('\x01');
             await this.sleep(200);
 
-            // Write code to open file and write line by line
-            await this.write(`f = open('${filename}', 'w')\n`);
+            // Create file writing code - properly escaped
+            const escapedCode = code.replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\n/g, '\\n');
+            const fileCode = `f = open('main.py', 'w')\nf.write('${escapedCode}')\nf.close()\n`;
 
-            // Split code into lines and write each line
-            const lines = code.split('\n');
-            for (let i = 0; i < lines.length; i++) {
-                const line = lines[i].replace(/\\/g, '\\\\').replace(/'/g, "\\'");
-                if (i < lines.length - 1) {
-                    // Add newline for all but last line
-                    await this.write(`f.write('${line}\\n')\n`);
-                } else {
-                    // Last line might not need newline
-                    await this.write(`f.write('${line}')\n`);
-                }
-            }
-
-            await this.write('f.close()\n');
+            // Send the file writing command
+            await this.write(fileCode);
             await this.sleep(100);
 
-            // Execute paste mode (Ctrl+D)
+            // Execute (Ctrl+D)
             await this.write('\x04');
             await this.sleep(500);
 
+            // Return to normal REPL (Ctrl+B)
+            await this.write('\x02');
+            await this.sleep(100);
+
             return true;
         } catch (error) {
-            throw new Error(`Failed to save to ${filename}: ` + error.message);
+            throw new Error('Failed to save to main.py: ' + error.message);
         }
     }
 

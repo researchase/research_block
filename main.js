@@ -5,9 +5,6 @@ import { pythonGenerator } from './generators/python_generator.js';
 import './generators/custom_python_generator.js';
 import { arduinoGenerator } from './generators/arduino_generator.js';
 import { ESP32Serial } from './serial.js';
-import { BluetoothSerial } from './bluetooth.js';
-import { BluetoothCapacitor } from './bluetooth-capacitor.js';
-import { Capacitor } from '@capacitor/core';
 import { MicroPythonFlasher } from './flasher.js';
 import { AIBuddy } from './ai-buddy.js';
 import { TutorialSystem } from './tutorial-system.js';
@@ -25,13 +22,10 @@ hljs.registerLanguage('cpp', cpp);
 let workspace;
 let currentLanguage = 'python';
 let esp32Serial = new ESP32Serial();
-// Use Capacitor Bluetooth on iOS, Web Bluetooth on other platforms
-let btSerial = Capacitor.getPlatform() === 'ios' ? new BluetoothCapacitor() : new BluetoothSerial();
 let flasher = new MicroPythonFlasher();
 let aiBuddy = new AIBuddy();
 let tutorialSystem = null;
 let isConnected = false;
-let isBluetoothConnected = false;
 let autoSaveTimeout;
 
 // Three.js variables
@@ -191,36 +185,16 @@ function logToConsole(message, type = 'info') {
 }
 
 // Enable/disable buttons based on connection state
-function updateButtonStates(connected, connectionType = 'usb') {
-    if (connectionType === 'usb') {
-        isConnected = connected;
-    }
-
-    const anyConnection = isConnected || isBluetoothConnected;
-
-    // Upload and save work with both USB and Bluetooth
-    document.getElementById('upload-btn').disabled = !anyConnection || currentLanguage !== 'python';
-    document.getElementById('save-btn').disabled = !anyConnection || currentLanguage !== 'python';
-
-    // Files only work with USB (need file system access)
-    document.getElementById('files-btn').disabled = !isConnected || currentLanguage !== 'python';
-
-    // Stop Code button works with both USB and Bluetooth
-    document.getElementById('stop-code-btn').disabled = !anyConnection;
-
-    // Interrupt (Stop) works with both USB and Bluetooth
-    document.getElementById('interrupt-btn').disabled = !anyConnection;
-
-    // Reset and serial input only work with USB
-    document.getElementById('reset-btn').disabled = !isConnected;
-    document.getElementById('serial-input').disabled = !isConnected;
-    document.getElementById('send-serial').disabled = !isConnected;
-
-    // Update button text
-    document.getElementById('connect-btn').textContent = isConnected ? 'Disconnect' : 'Connect USB';
-
-    // Update custom code buttons
-    updateCustomCodeButtons();
+function updateButtonStates(connected) {
+    isConnected = connected;
+    document.getElementById('upload-btn').disabled = !connected || currentLanguage !== 'python';
+    document.getElementById('save-btn').disabled = !connected || currentLanguage !== 'python';
+    document.getElementById('files-btn').disabled = !connected || currentLanguage !== 'python';
+    document.getElementById('interrupt-btn').disabled = !connected;
+    document.getElementById('reset-btn').disabled = !connected;
+    document.getElementById('serial-input').disabled = !connected;
+    document.getElementById('send-serial').disabled = !connected;
+    document.getElementById('connect-btn').textContent = connected ? 'Disconnect' : 'Connect ESP32';
 }
 
 // Event Listeners
@@ -239,7 +213,6 @@ document.getElementById('language-select').addEventListener('change', (e) => {
     updateButtonStates(isConnected);
 });
 
-// USB Connect
 document.getElementById('connect-btn').addEventListener('click', async () => {
     try {
         if (isConnected) {
@@ -250,63 +223,11 @@ document.getElementById('connect-btn').addEventListener('click', async () => {
             const connected = await esp32Serial.connect();
             if (connected) {
                 updateButtonStates(true);
-                logToConsole('Connected to ESP32 via USB!', 'success');
+                logToConsole('Connected to ESP32!', 'success');
             }
         }
     } catch (error) {
-        logToConsole('USB connection error: ' + error.message, 'error');
-    }
-});
-
-// Bluetooth Connect
-document.getElementById('bt-connect-btn').addEventListener('click', async () => {
-    // Check if Bluetooth is supported (Web or Capacitor)
-    const isIOS = Capacitor.getPlatform() === 'ios';
-    const isSupported = isIOS ? await BluetoothCapacitor.isSupported() : BluetoothSerial.isSupported();
-
-    if (!isSupported) {
-        logToConsole('❌ Bluetooth not supported on this device', 'error');
-        return;
-    }
-
-    try {
-        if (isBluetoothConnected) {
-            await btSerial.disconnect();
-            isBluetoothConnected = false;
-            updateButtonStates(false);
-            document.getElementById('bt-connect-btn').textContent = '📱 Bluetooth';
-            logToConsole('Disconnected from Bluetooth', 'info');
-        } else {
-            logToConsole('📱 Select your ESP32 Bluetooth device...', 'info');
-            const connected = await btSerial.connect();
-            if (connected) {
-                isBluetoothConnected = true;
-                updateButtonStates(true, 'bluetooth');
-                document.getElementById('bt-connect-btn').textContent = '📱 Disconnect';
-                logToConsole(`✅ Connected to ${btSerial.getDeviceName()} via Bluetooth!`, 'success');
-                logToConsole('💡 You can now upload code wirelessly', 'info');
-            }
-        }
-    } catch (error) {
-        logToConsole('Bluetooth error: ' + error.message, 'error');
-    }
-});
-
-// Stop Code button - Sends stop signal to running code
-document.getElementById('stop-code-btn').addEventListener('click', async () => {
-    try {
-        if (isBluetoothConnected) {
-            logToConsole('⏹ Stopping user code via Bluetooth...', 'info');
-            // Send special stop command that sets _continue_running flag to False
-            await btSerial.sendData('__STOP_USER_CODE__');
-            await new Promise(resolve => setTimeout(resolve, 500));
-            logToConsole('✅ Stop signal sent! Code should stop within 1 second.', 'success');
-        } else if (isConnected) {
-            await esp32Serial.interrupt();
-            logToConsole('⏹ Stopped code via USB (Ctrl+C)', 'success');
-        }
-    } catch (error) {
-        logToConsole('Stop error: ' + error.message, 'error');
+        logToConsole('Connection error: ' + error.message, 'error');
     }
 });
 
@@ -317,27 +238,11 @@ document.getElementById('upload-btn').addEventListener('click', async () => {
     }
 
     const code = document.getElementById('code-output').textContent;
+    logToConsole('Running code on ESP32...', 'info');
 
     try {
-        if (isBluetoothConnected) {
-            // For Bluetooth: import and run user_code.py (allows stop/reload)
-            logToConsole('📱 Running user_code.py via Bluetooth...', 'info');
-            const runCommand = `
-import sys
-# Remove cached module to reload fresh code
-if 'user_code' in sys.modules:
-    del sys.modules['user_code']
-# Import and run (this resets _continue_running to True)
-import user_code
-`;
-            await btSerial.uploadCode(runCommand);
-            logToConsole('✅ Started user_code.py wirelessly!', 'success');
-        } else if (isConnected) {
-            // For USB: run code directly
-            logToConsole('Running code via USB...', 'info');
-            await esp32Serial.uploadCode(code, currentLanguage, false);
-            logToConsole('Code executed!', 'success');
-        }
+        await esp32Serial.uploadCode(code, currentLanguage, false);
+        logToConsole('Code executed!', 'success');
     } catch (error) {
         logToConsole('Upload error: ' + error.message, 'error');
     }
@@ -350,17 +255,11 @@ document.getElementById('save-btn').addEventListener('click', async () => {
     }
 
     const code = document.getElementById('code-output').textContent;
+    logToConsole('Saving code to main.py...', 'info');
 
     try {
-        if (isBluetoothConnected) {
-            logToConsole('📱 Saving block code to user_code.py via Bluetooth...', 'info');
-            await btSerial.saveToFile(code, 'user_code.py');
-            logToConsole('✅ Saved to user_code.py! Will be imported by Bluetooth firmware.', 'success');
-        } else if (isConnected) {
-            logToConsole('Saving block code to user_code.py via USB...', 'info');
-            await esp32Serial.saveToFile(code, 'user_code.py');
-            logToConsole('✅ Saved to user_code.py! Will be imported by Bluetooth firmware.', 'success');
-        }
+        await esp32Serial.uploadCode(code, currentLanguage, true);
+        logToConsole('Code saved to main.py! Will run on boot.', 'success');
     } catch (error) {
         logToConsole('Save error: ' + error.message, 'error');
     }
@@ -434,18 +333,8 @@ document.getElementById('delete-file-btn').addEventListener('click', async () =>
 
 document.getElementById('interrupt-btn').addEventListener('click', async () => {
     try {
-        if (isBluetoothConnected) {
-            logToConsole('📱 Sending stop signals via Bluetooth...', 'info');
-            // Send multiple Ctrl+C signals to ensure it gets through
-            for (let i = 0; i < 5; i++) {
-                await btSerial.sendData('\x03');
-                await new Promise(resolve => setTimeout(resolve, 100));
-            }
-            logToConsole('✅ Stop signals sent via Bluetooth', 'success');
-        } else if (isConnected) {
-            await esp32Serial.interrupt();
-            logToConsole('Sent interrupt signal (Ctrl+C)', 'info');
-        }
+        await esp32Serial.interrupt();
+        logToConsole('Sent interrupt signal (Ctrl+C)', 'info');
     } catch (error) {
         logToConsole('Interrupt error: ' + error.message, 'error');
     }
@@ -492,231 +381,6 @@ document.getElementById('serial-input').addEventListener('keypress', (e) => {
         document.getElementById('send-serial').click();
     }
 });
-
-// Function to normalize indentation (remove common leading whitespace)
-function normalizeIndentation(code) {
-    const lines = code.split('\n');
-
-    // Find minimum indentation (excluding empty lines)
-    let minIndent = Infinity;
-    for (const line of lines) {
-        if (line.trim().length > 0) {
-            const leadingSpaces = line.match(/^(\s*)/)[1].length;
-            minIndent = Math.min(minIndent, leadingSpaces);
-        }
-    }
-
-    // Remove the common indentation from all lines
-    if (minIndent > 0 && minIndent !== Infinity) {
-        return lines.map(line => line.slice(minIndent)).join('\n');
-    }
-
-    return code;
-}
-
-// Custom Code Tab - Upload to ESP32
-document.getElementById('upload-custom-btn').addEventListener('click', async () => {
-    let code = document.getElementById('custom-code-input').value.trim();
-
-    if (!code) {
-        logToConsole('⚠️ No code to upload', 'warning');
-        return;
-    }
-
-    // Normalize indentation to remove common leading spaces
-    code = normalizeIndentation(code);
-
-    try {
-        if (isBluetoothConnected) {
-            logToConsole('📱 Uploading custom code via Bluetooth...', 'info');
-            await btSerial.uploadCode(code);
-            logToConsole('✅ Custom code executed wirelessly!', 'success');
-        } else if (isConnected) {
-            logToConsole('Uploading custom code via USB...', 'info');
-            await esp32Serial.uploadCode(code, 'python', false);
-            logToConsole('✅ Custom code executed!', 'success');
-        }
-    } catch (error) {
-        logToConsole(`❌ Upload error: ${error.message}`, 'error');
-    }
-});
-
-// Custom Code Tab - Save to main.py
-document.getElementById('save-custom-btn').addEventListener('click', async () => {
-    let code = document.getElementById('custom-code-input').value.trim();
-
-    if (!code) {
-        logToConsole('⚠️ No code to save', 'warning');
-        return;
-    }
-
-    // Normalize indentation to remove common leading spaces
-    code = normalizeIndentation(code);
-
-    try {
-        if (isBluetoothConnected) {
-            logToConsole('📱 Saving custom code to main.py via Bluetooth...', 'info');
-            await btSerial.saveToFile(code, 'main.py');
-            logToConsole('✅ Saved to main.py wirelessly! Will run on boot.', 'success');
-        } else if (isConnected) {
-            logToConsole('Saving custom code to main.py via USB...', 'info');
-            await esp32Serial.uploadCode(code, 'python', true);
-            logToConsole('✅ Saved to main.py! Will run on boot.', 'success');
-        }
-    } catch (error) {
-        logToConsole(`❌ Save error: ${error.message}`, 'error');
-    }
-});
-
-// Custom Code Tab - Clear
-document.getElementById('clear-custom-btn').addEventListener('click', () => {
-    if (confirm('Clear all custom code?')) {
-        document.getElementById('custom-code-input').value = '';
-    }
-});
-
-// Custom Code Templates
-const codeTemplates = {
-    bluetooth: `from machine import Pin
-import bluetooth
-from micropython import const
-
-_IRQ_CENTRAL_CONNECT = const(1)
-_IRQ_CENTRAL_DISCONNECT = const(2)
-_IRQ_GATTS_WRITE = const(3)
-
-_UART_UUID = bluetooth.UUID("6E400001-B5A3-F393-E0A9-E50E24DCCA9E")
-_UART_TX = (bluetooth.UUID("6E400003-B5A3-F393-E0A9-E50E24DCCA9E"), bluetooth.FLAG_NOTIFY,)
-_UART_RX = (bluetooth.UUID("6E400002-B5A3-F393-E0A9-E50E24DCCA9E"), bluetooth.FLAG_WRITE,)
-_UART_SERVICE = (_UART_UUID, (_UART_TX, _UART_RX),)
-
-class BLEUART:
-    def __init__(self, ble, name="ESP32"):
-        self._ble = ble
-        self._ble.active(True)
-        self._ble.irq(self._irq)
-        ((self._tx_handle, self._rx_handle),) = self._ble.gatts_register_services((_UART_SERVICE,))
-        self._connections = set()
-        self._payload = advertising_payload(name=name, services=[_UART_UUID])
-        self._advertise()
-
-    def _irq(self, event, data):
-        if event == _IRQ_CENTRAL_CONNECT:
-            conn_handle, _, _ = data
-            self._connections.add(conn_handle)
-            print("BLE Connected")
-        elif event == _IRQ_CENTRAL_DISCONNECT:
-            conn_handle, _, _ = data
-            if conn_handle in self._connections:
-                self._connections.remove(conn_handle)
-            self._advertise()
-        elif event == _IRQ_GATTS_WRITE:
-            conn_handle, value_handle = data
-            if conn_handle in self._connections and value_handle == self._rx_handle:
-                value = self._ble.gatts_read(self._rx_handle)
-                cmd = value.decode().strip()
-                # Special command to stop user code by setting flag
-                if cmd == "__STOP_USER_CODE__":
-                    try:
-                        import user_code
-                        user_code._continue_running = False
-                        print("Stop signal sent to user code")
-                    except:
-                        print("No user code running")
-                else:
-                    try:
-                        exec(cmd)
-                    except Exception as e:
-                        print(str(e))
-
-    def _advertise(self, interval_us=500000):
-        self._ble.gap_advertise(interval_us, adv_data=self._payload)
-
-def advertising_payload(limited_disc=False, br_edr=False, name=None, services=None):
-    payload = bytearray()
-    def _append(adv_type, value):
-        nonlocal payload
-        payload += bytes((len(value) + 1, adv_type)) + value
-    _append(0x01, bytes((0x06 if limited_disc else 0x02,)))
-    if name:
-        _append(0x09, name.encode())
-    if services:
-        for uuid in services:
-            b = bytes(uuid)
-            _append(0x03 if len(b) == 2 else 0x07, b)
-    return payload
-
-ble = bluetooth.BLE()
-uart = BLEUART(ble, name="ESP32-BT")
-print("Bluetooth UART ready!")
-print("Device name: ESP32-BT")
-print("")
-print("To run your block code, click 'Run Now' button")
-print("To upload new code: Stop -> Save to user_code.py -> Run Now")
-print("")
-
-# Note: user_code is NOT auto-imported to allow stopping/reloading
-# Use "Run Now" button to execute user_code.py`,
-
-    blink: `from machine import Pin
-import time
-
-# Built-in LED on most ESP32 boards
-led = Pin(2, Pin.OUT)
-
-print("LED Blink started")
-
-while True:
-    led.value(1)  # Turn on
-    time.sleep(1)
-    led.value(0)  # Turn off
-    time.sleep(1)`,
-
-    wifi: `import network
-import time
-
-# WiFi credentials
-SSID = "YourWiFiName"
-PASSWORD = "YourPassword"
-
-# Connect to WiFi
-wlan = network.WLAN(network.STA_IF)
-wlan.active(True)
-
-print("Connecting to WiFi...")
-wlan.connect(SSID, PASSWORD)
-
-# Wait for connection
-timeout = 10
-while not wlan.isconnected() and timeout > 0:
-    time.sleep(1)
-    timeout -= 1
-    print("Connecting...")
-
-if wlan.isconnected():
-    print("WiFi Connected!")
-    print("IP address:", wlan.ifconfig()[0])
-else:
-    print("WiFi connection failed")`
-};
-
-// Load template when selected
-document.getElementById('code-template').addEventListener('change', (e) => {
-    const template = e.target.value;
-    if (template && codeTemplates[template]) {
-        document.getElementById('custom-code-input').value = codeTemplates[template];
-        logToConsole(`📝 Loaded ${e.target.options[e.target.selectedIndex].text} template`, 'success');
-    }
-    // Reset dropdown
-    e.target.value = '';
-});
-
-// Enable/disable custom code buttons based on connection
-function updateCustomCodeButtons() {
-    const anyConnection = isConnected || isBluetoothConnected;
-    document.getElementById('upload-custom-btn').disabled = !anyConnection;
-    document.getElementById('save-custom-btn').disabled = !anyConnection;
-}
 
 // Save Blocks to file
 document.getElementById('save-blocks-btn').addEventListener('click', () => {
@@ -766,7 +430,6 @@ document.getElementById('load-blocks-btn').addEventListener('click', () => {
 
 
 // Set up serial data listener
-// Set up USB serial data listener
 esp32Serial.onData = (data) => {
     // Check if raw output mode is enabled
     const showRaw = document.getElementById('raw-output-toggle')?.checked;
@@ -817,11 +480,6 @@ esp32Serial.onData = (data) => {
     if (output.trim()) {
         logToConsole(output, 'serial');
     }
-};
-
-// Set up Bluetooth serial data listener
-btSerial.onData = (data) => {
-    logToConsole(data, 'serial');
 };
 
 // Flash MicroPython
